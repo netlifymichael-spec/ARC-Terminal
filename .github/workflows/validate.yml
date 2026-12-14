@@ -1,0 +1,31 @@
+name: Validate engine on real Binance data
+on:
+  workflow_dispatch:
+    inputs:
+      symbols:
+        description: "Symbols (comma separated)"
+        default: "BTCUSDT,ETHUSDT"
+      intervals:
+        description: "Intervals (4h, 1h, 1d)"
+        default: "4h,1h"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - name: Install Kotlin compiler
+        run: |
+          curl -sL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q kotlinc.zip
+      - name: Compile
+        run: ./kotlinc/bin/kotlinc engine/src/main/kotlin/com/arc/capital/engine/*.kt tools/Validate.kt -include-runtime -d validate.jar
+      - name: Run on real data
+        run: java -Xmx3g -cp validate.jar ValidateKt "${{ inputs.symbols }}" "${{ inputs.intervals }}" report.md
+      - name: Show in run summary
+        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: validation-report, path: report.md }
+        
