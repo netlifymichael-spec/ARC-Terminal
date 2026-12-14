@@ -11,7 +11,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,7 +23,7 @@ jobs:
           curl -sL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q kotlinc.zip
       - name: Compile
-        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Validate.kt -include-runtime -d validate.jar
+        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Combos.kt Search.kt Validate.kt -include-runtime -d validate.jar
       - name: Run on real data
         run: java -Xmx3g -cp validate.jar ValidateKt "${{ inputs.symbols }}" "${{ inputs.intervals }}" report.md
       - name: Show in run summary
@@ -32,3 +32,4 @@ jobs:
         with:
           name: validation-report
           path: report.md
+          
