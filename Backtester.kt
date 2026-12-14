@@ -1,5 +1,7 @@
 package com.arc.capital.engine
 
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -7,11 +9,13 @@ import kotlin.math.pow
 import kotlin.math.sqrt
 
 /**
- * Bar-by-bar backtester.
- * - Signal is read on the close of bar i; the order fills at the OPEN of bar i+1 (no lookahead).
+ * Bar-by-bar backtester for perpetual-style long/short trading.
+ * - A setup is read on the close of bar i; the order fills at the OPEN of bar i+1 (no lookahead).
+ * - Risk rule: the loss if the stop is hit (stop distance + fees + slippage) is sized to riskPerTrade of equity.
+ *   Size is reduced, never the stop moved, when leverage caps bind.
+ * - Leverage per trade = min(maxLeverage, level that keeps liquidation >= liqBuffer x stop distance away).
  * - Stop/target are checked intrabar; if both fall inside one bar the STOP is assumed first (conservative).
  * - Gaps through a level fill at the open, not at the level.
- * - Fees and slippage on every fill, isolated-margin liquidation estimate for leveraged futures.
  */
 object Backtester {
 
@@ -21,40 +25,36 @@ object Backtester {
         return 365.25 * 24 * 3600 * 1000 / step
     }
 
-    fun run(candles: List<Candle>, strategy: Strategy, cfg: BacktestConfig = BacktestConfig()): BacktestResult {
+    fun runSetups(
+        candles: List<Candle>, setups: Array<Setup?>, targetR: Double,
+        cfg: BacktestConfig = BacktestConfig(), maxHoldBars: Int = 0
+    ): BacktestResult {
         val n = candles.size
         val eq = DoubleArray(n) { cfg.initialEquity }
         val trades = ArrayList<Trade>()
-        if (n < 3) return BacktestResult(trades, eq, computeMetrics(trades, eq, cfg, 365.0))
-
-        val sc = SeriesCache(candles)
-        val sig = sc.signals(strategy)
-        val atr = sc.atr(strategy.atrPeriod)
         var equity = cfg.initialEquity
-        var i = 1
-
+        var i = 0
         while (i < n - 1) {
             eq[i] = equity
-            val dir = sig[i]
-            if (dir == 0 || (dir == -1 && !cfg.allowShort) || equity <= 0.0) { i++; continue }
+            val s = setups[i]
+            if (s == null || equity <= 0.0 || (s.side == Side.SHORT && !cfg.allowShort)) { i++; continue }
 
-            val side = if (dir == 1) Side.LONG else Side.SHORT
+            val side = s.side
             val sign = if (side == Side.LONG) 1.0 else -1.0
-            val a = atr[i]
-            val entryBar = candles[i + 1]
-            val entry = entryBar.open * (1 + sign * cfg.slippage)
-            val stopDist = if (strategy.stopPct > 0) entry * strategy.stopPct else a * strategy.stopAtrMult
-            if (a.isNaN() || stopDist <= 0.0 || stopDist >= entry) { i++; continue }
+            val entry = candles[i + 1].open * (1 + sign * cfg.slippage)
+            val stop = s.stop
+            val validSide = if (side == Side.LONG) stop < entry else stop > entry
+            val stopDist = abs(entry - stop)
+            val stopPct = stopDist / entry
+            if (stop.isNaN() || !validSide || stopPct < 0.0005 || stopPct > 0.15) { i++; continue }
 
-            var stop = entry - sign * stopDist
-            val target = entry + sign * stopDist * strategy.targetR
-            val liq = entry * (1 - sign * (1.0 / cfg.leverage - cfg.maintenanceMargin))
-            val stopBeyondLiq = if (side == Side.LONG) stop <= liq else stop >= liq
-            if (stopBeyondLiq) stop = liq
-
+            val liqDist = cfg.liqBuffer * stopPct + cfg.maintenanceMargin
+            val lev = min(cfg.maxLeverage, 1.0 / liqDist)
+            if (lev < 1.0) { i++; continue }
+            val costPct = 2 * cfg.feeRate + 2 * cfg.slippage
             val riskAmount = equity * cfg.riskPerTrade
-            var notional = riskAmount / (stopDist / entry)
-            notional = min(notional, equity * cfg.leverage)
+            val notional = min(riskAmount / (stopPct + costPct), equity * lev)
+            val target = entry + sign * stopDist * targetR
             val entryFee = notional * cfg.feeRate
 
             var exitPrice = Double.NaN
@@ -67,8 +67,8 @@ object Backtester {
                 if (stopHit) {
                     val gap = if (side == Side.LONG) b.open <= stop else b.open >= stop
                     val raw = if (gap) b.open else stop
-                    reason = if (stopBeyondLiq) ExitReason.LIQUIDATION else ExitReason.STOP
-                    exitPrice = if (reason == ExitReason.LIQUIDATION) raw else raw * (1 - sign * cfg.slippage)
+                    exitPrice = raw * (1 - sign * cfg.slippage)
+                    reason = ExitReason.STOP
                     break
                 }
                 if (targetHit) {
@@ -77,41 +77,67 @@ object Backtester {
                     reason = ExitReason.TARGET
                     break
                 }
-                if (strategy.maxHoldBars > 0 && j - (i + 1) >= strategy.maxHoldBars) {
+                if (maxHoldBars > 0 && j - (i + 1) >= maxHoldBars) {
                     exitPrice = b.close * (1 - sign * cfg.slippage)
                     reason = ExitReason.TIMEOUT
                     break
                 }
-                // mark to market (unrealised, entry fee already paid)
                 eq[j] = equity + notional * sign * (b.close / entry - 1) - entryFee
                 j++
             }
             if (j >= n) { j = n - 1; exitPrice = candles[j].close; reason = ExitReason.END_OF_DATA }
 
-            var pnl = notional * sign * (exitPrice / entry - 1)
-            val exitFee = notional * (exitPrice / entry) * cfg.feeRate
-            if (reason == ExitReason.LIQUIDATION) pnl = -(notional / cfg.leverage) + 0.0 // isolated margin lost
-            val fees = entryFee + exitFee
-            val net = if (reason == ExitReason.LIQUIDATION) pnl - entryFee else pnl - fees
-            val r = if (riskAmount > 0) net / riskAmount else 0.0
-
+            val pnlGross = notional * sign * (exitPrice / entry - 1)
+            val fees = entryFee + notional * (exitPrice / entry) * cfg.feeRate
+            val net = pnlGross - fees
             equity = max(0.0, equity + net)
             eq[j] = equity
             trades.add(
-                Trade(
-                    side, i, i + 1, j, candles[i + 1].time, candles[j].time, entry, exitPrice,
-                    stop, target, notional, net, r, fees, reason
-                )
+                Trade(side, i, i + 1, j, candles[i + 1].time, candles[j].time, entry, exitPrice,
+                    stop, target, notional, net, net / riskAmount, fees, reason)
             )
             i = j
         }
-        // carry equity forward to the last bar
-        for (k in i until n) eq[k] = if (k == i) eq[k] else equity
-        eq[n - 1] = equity
+        for (k in i until n) eq[k] = equity
         return BacktestResult(trades, eq, computeMetrics(trades, eq, cfg, barsPerYear(candles)))
     }
 
-    /** In-sample / out-of-sample split guards against overfitting: judge a strategy on the part it never saw. */
+    fun runRange(
+        candles: List<Candle>, setups: Array<Setup?>, targetR: Double, cfg: BacktestConfig, from: Int, to: Int
+    ): BacktestResult {
+        val a = from.coerceIn(0, candles.size)
+        val b = to.coerceIn(a, candles.size)
+        return runSetups(candles.subList(a, b), setups.copyOfRange(a, b), targetR, cfg)
+    }
+
+    /** Sum of R multiples per calendar year (UTC) of the trades' entries. */
+    fun yearlyR(trades: List<Trade>): Map<Int, Double> {
+        val out = java.util.TreeMap<Int, Double>()
+        for (t in trades) {
+            val y = Instant.ofEpochMilli(t.entryTime).atZone(ZoneOffset.UTC).year
+            out[y] = (out[y] ?: 0.0) + t.rMultiple
+        }
+        return out
+    }
+
+    // ---- rule-based Strategy adapter (ATR stops) -------------------------------------------------
+
+    fun run(candles: List<Candle>, strategy: Strategy, cfg: BacktestConfig = BacktestConfig()): BacktestResult {
+        val n = candles.size
+        if (n < 3) return runSetups(candles, arrayOfNulls(n), strategy.targetR, cfg)
+        val sc = SeriesCache(candles)
+        val sig = sc.signals(strategy)
+        val atr = sc.atr(strategy.atrPeriod)
+        val setups = arrayOfNulls<Setup>(n)
+        for (i in 1 until n) {
+            val d = sig[i]
+            if (d == 0 || atr[i].isNaN()) continue
+            val dist = if (strategy.stopPct > 0) sc.close[i] * strategy.stopPct else atr[i] * strategy.stopAtrMult
+            setups[i] = if (d == 1) Setup(Side.LONG, sc.close[i] - dist) else Setup(Side.SHORT, sc.close[i] + dist)
+        }
+        return runSetups(candles, setups, strategy.targetR, cfg, strategy.maxHoldBars)
+    }
+
     fun report(
         candles: List<Candle>, strategy: Strategy, cfg: BacktestConfig = BacktestConfig(),
         oosFraction: Double = 0.3, warmup: Int = 250

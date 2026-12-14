@@ -36,12 +36,19 @@ class SeriesCache(val candles: List<Candle>) {
     val low = DoubleArray(n) { candles[it].low }
     val close = DoubleArray(n) { candles[it].close }
     val volume = DoubleArray(n) { candles[it].volume }
+    val trades = DoubleArray(n) { candles[it].trades.toDouble() }
+    val takerBuy = DoubleArray(n) { candles[it].takerBuyVol }
     private val cache = HashMap<String, DoubleArray>()
 
     fun get(op: Operand): DoubleArray = when (op) {
         is Const -> cache.getOrPut("const:${op.value}") { DoubleArray(n) { op.value } }
         is Ind -> cache.getOrPut(op.key()) { build(op) }
     }
+
+    fun ema(period: Int): DoubleArray = cache.getOrPut("ema:$period.0") { Indicators.ema(close, period) }
+
+    fun smaOf(src: DoubleArray, period: Int, key: String): DoubleArray =
+        cache.getOrPut("smaof:$key:$period") { Indicators.sma(src, period) }
 
     fun atr(period: Int): DoubleArray =
         cache.getOrPut("atr:$period.0") { Indicators.atr(high, low, close, period) }

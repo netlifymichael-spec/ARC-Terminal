@@ -26,7 +26,9 @@ fun parseLine(line: String): Candle? {
     val c = p[4].toDoubleOrNull() ?: return null
     val v = p[5].toDoubleOrNull() ?: return null
     if (h < l || o <= 0 || c <= 0 || h < maxOf(o, c) - 1e-9 || l > minOf(o, c) + 1e-9) return null
-    return Candle(t, o, h, l, c, v)
+    val trades = p.getOrNull(8)?.toIntOrNull() ?: 0
+    val takerBuy = p.getOrNull(9)?.toDoubleOrNull() ?: 0.0
+    return Candle(t, o, h, l, c, v, trades, takerBuy)
 }
 
 fun fetchMonth(base: String, symbol: String, interval: String, ym: YearMonth): List<Candle>? {
@@ -59,6 +61,14 @@ fun pct(x: Double) = String.format(Locale.US, "%.1f%%", x * 100)
 fun num(x: Double) = if (x.isInfinite()) "inf" else String.format(Locale.US, "%.2f", x)
 fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(ZoneOffset.UTC).toLocalDate().toString()
 
+fun fmtRow(r: ComboResult): String {
+    val s = r.screen; val h = r.holdout
+    val verdict = if (r.holdoutPass) "PASS" else "FAIL"
+    return "| ${r.id} | ${s.trades} | ${pct(s.winRate)} | ${num(s.avgR)} | ${num(r.train.profitFactor)}/${num(r.validation.profitFactor)} | ${r.yearsPositive}/${r.yearsTotal} | ${pct(s.maxDrawdown)} | ${num(h.profitFactor)} | ${h.trades} | ${pct(h.totalReturn)} | $verdict |"
+}
+
+const val HEADER = "| Strategy | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |\n|---|---|---|---|---|---|---|---|---|---|---|"
+
 fun main(args: Array<String>) {
     val symbols = (args.getOrNull(0) ?: "BTCUSDT,ETHUSDT").split(",")
     val intervals = (args.getOrNull(1) ?: "4h,1h").split(",")
@@ -66,46 +76,78 @@ fun main(args: Array<String>) {
     val base = System.getenv("BASE_URL") ?: "https://data.binance.vision"
     val start = YearMonth.parse(System.getenv("START_YM") ?: "2017-08")
     val end = YearMonth.parse(System.getenv("END_YM") ?: YearMonth.from(LocalDate.now()).minusMonths(1).toString())
-    val cfg = BacktestConfig(initialEquity = 1000.0, riskPerTrade = 0.01, leverage = 5.0, feeRate = 0.0004, slippage = 0.0002)
+    val cfg = BacktestConfig(initialEquity = 1000.0, riskPerTrade = 0.01, maxLeverage = 25.0, liqBuffer = 2.0, feeRate = 0.0004, slippage = 0.0002)
 
     val sb = StringBuilder()
-    sb.appendLine("# ARC Capital engine: validation on real Binance spot data")
+    sb.appendLine("# ARC Capital: strategy search on real Binance spot data")
     sb.appendLine()
-    sb.appendLine("Config: equity 1000, risk 1% per trade, leverage 5x, fee 0.04% per side, slippage 0.02%. Entry at next bar open, stop first if both hit in one bar.")
-    sb.appendLine("Reliable = at least 30 trades. OOS = last 30% of history, never used to judge the in-sample part.")
+    sb.appendLine("Rules: risk 1% of equity per trade (stop distance + fees + slippage included), long and short, leverage up to 25x chosen per trade so liquidation stays at least 2x the stop distance away (size is reduced, the stop is never moved). Fee 0.04% per side, slippage 0.02%. Entry at next bar open; if stop and target are inside one bar the stop counts first.")
+    sb.appendLine()
+    sb.appendLine("Protocol: TRAIN = start to 2022-12-31, VALIDATION = 2023 to 2024, HOLDOUT = 2025 onward. A strategy passes screening only with: at least 100 trades, average R above 0.05 after costs, profit factor above 1.1 in BOTH train and validation, profit in at least 60% of calendar years, max drawdown 35% or less. The holdout is shown only for strategies that passed screening and is never used to choose anything.")
     sb.appendLine()
 
-    for (symbol in symbols) for (interval in intervals) {
-        val all = ArrayList<Candle>()
-        var missingMonths = 0
-        var ym = start
-        while (ym <= end) {
-            val m = fetchMonth(base, symbol, interval, ym)
-            if (m == null) missingMonths++ else all.addAll(m)
-            ym = ym.plusMonths(1)
+    for (interval in intervals) {
+        val passedByIdPerSymbol = HashMap<String, MutableMap<String, ComboResult>>()
+        for (symbol in symbols) {
+            val all = ArrayList<Candle>()
+            var missingMonths = 0
+            var ym = start
+            while (ym <= end) {
+                val m = fetchMonth(base, symbol, interval, ym)
+                if (m == null) missingMonths++ else all.addAll(m)
+                ym = ym.plusMonths(1)
+            }
+            val candles = all.distinctBy { it.time }.sortedBy { it.time }
+            sb.appendLine("## $symbol $interval")
+            if (candles.size < 1500) { sb.appendLine("Not enough data (${candles.size} candles).\n"); continue }
+            val step = intervalMs(interval)
+            var gaps = 0L
+            for (i in 1 until candles.size) { val d = candles[i].time - candles[i - 1].time; if (d > step) gaps += d / step - 1 }
+            val years = (candles.last().time - candles.first().time) / (365.25 * 86_400_000)
+            val bh = candles.last().close / candles.first().close - 1
+            val yearsTxt = String.format(Locale.US, "%.1f", years)
+            val gapPct = String.format(Locale.US, "%.3f", gaps * 100.0 / (candles.size + gaps))
+            val takerOk = candles.any { it.takerBuyVol > 0 }
+            sb.appendLine("Data: ${candles.size} candles, ${day(candles.first().time)} to ${day(candles.last().time)} ($yearsTxt years), missing bars $gaps ($gapPct%), months without file $missingMonths, taker-flow data ${if (takerOk) "present" else "absent"}. Buy and hold: ${pct(bh)}.")
+            sb.appendLine()
+
+            val res = StrategySearch.run(candles, cfg)
+            val passed = res.passed.sortedByDescending { it.screenScore }
+            val holdPass = passed.count { it.holdoutPass }
+            sb.appendLine("Strategies tested: ${res.tested}. Passed screening: ${passed.size}. Of those, passed the holdout: $holdPass.")
+            sb.appendLine()
+            if (passed.isEmpty()) {
+                sb.appendLine("No strategy passed screening on this market and timeframe. That is a valid result: nothing here has a proven edge after costs.")
+            } else {
+                sb.appendLine(HEADER)
+                for (r in passed.take(10)) sb.appendLine(fmtRow(r))
+                val best = res.results.filter { it.screen.trades >= 100 && it.screen.avgR > 0 }.maxByOrNull { it.screen.winRate }
+                if (best != null) sb.appendLine("\nHighest win rate among strategies with positive average R and 100+ trades: ${best.id} at ${pct(best.screen.winRate)} (avg R ${num(best.screen.avgR)}).")
+                for (r in passed) passedByIdPerSymbol.getOrPut(r.id) { HashMap() }[symbol] = r
+            }
+            sb.appendLine()
+            println("done $symbol $interval: ${candles.size} candles, tested ${res.tested}, passed ${passed.size}, holdout pass $holdPass")
         }
-        val candles = all.distinctBy { it.time }.sortedBy { it.time }
-        sb.appendLine("## $symbol $interval")
-        if (candles.size < 1000) { sb.appendLine("Not enough data (${candles.size} candles).\n"); continue }
-        val step = intervalMs(interval)
-        var gaps = 0L
-        for (i in 1 until candles.size) { val d = candles[i].time - candles[i - 1].time; if (d > step) gaps += d / step - 1 }
-        val years = (candles.last().time - candles.first().time) / (365.25 * 86_400_000)
-        val bh = candles.last().close / candles.first().close - 1
-        val yearsTxt = String.format(Locale.US, "%.1f", years)
-        val gapPct = String.format(Locale.US, "%.3f", gaps * 100.0 / (candles.size + gaps))
-        sb.appendLine("Data: ${candles.size} candles, ${day(candles.first().time)} to ${day(candles.last().time)} ($yearsTxt years), missing bars $gaps ($gapPct%), months without file $missingMonths. Buy and hold: ${pct(bh)}.")
-        sb.appendLine()
-        sb.appendLine("| Strategy | Trades | Win | PF | Return | Max DD | Sharpe | Liq | OOS PF | OOS trades | Verdict |")
-        sb.appendLine("|---|---|---|---|---|---|---|---|---|---|---|")
-        for (st in Presets.all) {
-            val rep = Backtester.report(candles, st, cfg)
-            val m = rep.full.metrics; val o = rep.outOfSample.metrics
-            val conf = SignalEngine.confidence(rep)
-            sb.appendLine("| ${st.name} | ${m.trades} | ${pct(m.winRate)} | ${num(m.profitFactor)} | ${pct(m.totalReturn)} | ${pct(m.maxDrawdown)} | ${num(m.sharpe)} | ${m.liquidations} | ${num(o.profitFactor)} | ${o.trades} | $conf |")
+        if (symbols.size >= 2) {
+            val both = passedByIdPerSymbol.filter { it.value.size == symbols.size }.values
+                .sortedByDescending { m -> m.values.minOf { it.screenScore } }
+            sb.appendLine("## Robust across all of ${symbols.joinToString(", ")} ($interval)")
+            if (both.isEmpty()) {
+                sb.appendLine("No strategy passed screening on every symbol. Edges that exist on one coin only are more likely luck.")
+            } else {
+                sb.appendLine("Same strategy, same parameters, passed screening on every symbol.")
+                sb.appendLine()
+                for (m in both.take(10)) {
+                    sb.appendLine("**${m.values.first().id}**")
+                    sb.appendLine()
+                    sb.appendLine("| Symbol | " + HEADER.substringAfter("| Strategy | ").substringBefore("\n"))
+                    sb.appendLine("|---|" + HEADER.substringAfter("\n").removePrefix("|---|"))
+                    for ((sym, r) in m) sb.appendLine("| $sym " + fmtRow(r).substringAfter(r.id + " "))
+                    sb.appendLine()
+                }
+            }
+            sb.appendLine()
         }
-        sb.appendLine()
-        println("done $symbol $interval: ${candles.size} candles")
     }
     File(outFile).writeText(sb.toString())
     println(sb)
