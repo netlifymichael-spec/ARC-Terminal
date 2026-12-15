@@ -6,8 +6,11 @@ on:
         description: "Symbols (comma separated)"
         default: "BTCUSDT,ETHUSDT,BNBUSDT,XRPUSDT,ADAUSDT,LTCUSDT,TRXUSDT,LINKUSDT,DOGEUSDT,SOLUSDT,AVAXUSDT"
       intervals:
-        description: "Intervals (4h, 1h, 15m)"
+        description: "Intervals (4h, 1h)"
         default: "4h,1h"
+      stage:
+        description: "1 = broad search, 2 = confluence + partial exits"
+        default: "2"
       fee:
         description: "Taker fee per side as a fraction (0.0005 = 0.05%)"
         default: "0.0005"
@@ -31,9 +34,10 @@ jobs:
           curl -sL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q kotlinc.zip
       - name: Compile
-        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Combos.kt Levels.kt Funding.kt Custom.kt Search.kt Validate.kt -include-runtime -d validate.jar
+        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Combos.kt Levels.kt Funding.kt Custom.kt Stage2.kt Search.kt Validate.kt -include-runtime -d validate.jar
       - name: Run on real data
         env:
+          STAGE: ${{ inputs.stage }}
           FEE: ${{ inputs.fee }}
           SLIPPAGE: ${{ inputs.slippage }}
         run: java -Xmx6g -cp validate.jar ValidateKt "${{ inputs.symbols }}" "${{ inputs.intervals }}" report.md
