@@ -105,6 +105,34 @@ fun loadCandles(base: String, symbol: String, interval: String, start: YearMonth
     return parts.filterNotNull().flatten().distinctBy { it.time }.sortedBy { it.time } to missing
 }
 
+
+class PTrade(val coin: String, val strat: String, val entry: Long, val exit: Long, val r: Double)
+
+class PortResult(val trades: Int, val winRate: Double, val avgR: Double, val totalReturn: Double, val maxDd: Double, val yearly: java.util.TreeMap<Int, Double>)
+
+/** One shared account: risk is a fraction of portfolio equity per trade, max concurrent positions, one position per coin. */
+fun simulatePortfolio(all: List<PTrade>, risk: Double, maxOpen: Int, fromT: Long, toT: Long): PortResult {
+    val sorted = all.filter { it.entry >= fromT && it.entry < toT }.sortedBy { it.entry }
+    val open = ArrayList<PTrade>(); val acc = ArrayList<PTrade>()
+    for (t in sorted) {
+        open.removeAll { it.exit <= t.entry }
+        if (open.size >= maxOpen || open.any { it.coin == t.coin }) continue
+        open.add(t); acc.add(t)
+    }
+    var eq = 1.0; var peak = 1.0; var dd = 0.0
+    val yearly = java.util.TreeMap<Int, Double>()
+    for (t in acc.sortedBy { it.exit }) {
+        val f = 1 + risk * t.r
+        eq *= f
+        peak = maxOf(peak, eq); dd = maxOf(dd, (peak - eq) / peak)
+        val y = Instant.ofEpochMilli(t.exit).atZone(ZoneOffset.UTC).year
+        yearly[y] = (yearly[y] ?: 1.0) * f
+    }
+    for (k in yearly.keys.toList()) yearly[k] = yearly[k]!! - 1
+    val wins = acc.count { it.r > 0 }
+    return PortResult(acc.size, if (acc.isEmpty()) 0.0 else wins.toDouble() / acc.size, if (acc.isEmpty()) 0.0 else acc.map { it.r }.average(), eq - 1, dd, yearly)
+}
+
 fun tick(sym: String) = sym.removeSuffix("USDT")
 
 fun metricsRow(label: String, r: ComboResult): String {
@@ -201,6 +229,52 @@ fun main(args: Array<String>) {
                 for ((sym, r) in e.value) sb.appendLine(metricsRow(tick(sym), r))
                 sb.appendLine()
             }
+        }
+
+        // portfolio of credible strategies (selected on train+validation only)
+        run {
+            val minBreadth = System.getenv("MIN_BREADTH")?.toIntOrNull() ?: 4
+            val credible = ranked.filter { it.value.size >= minBreadth }
+            val seen = HashSet<String>(); val chosen = ArrayList<Map.Entry<String, MutableMap<String, ComboResult>>>()
+            for (e in credible) {
+                val sig = e.value.entries.sortedBy { it.key }.joinToString(",") { "${it.key}:${it.value.screen.trades}:${"%.3f".format(Locale.US, it.value.screen.avgR)}" }
+                if (seen.add(sig)) chosen.add(e)
+                if (chosen.size >= 8) break
+            }
+            if (chosen.isEmpty()) return@run
+            val ptrades = ArrayList<PTrade>()
+            val wantedByCoin = HashMap<String, MutableSet<String>>()
+            for (e in chosen) for (sym in e.value.keys) { val r = e.value[sym]!!; wantedByCoin.getOrPut(sym) { HashSet() }.add(r.trigger + "||" + r.filters) }
+            for ((sym, wanted) in wantedByCoin) {
+                val candles = candlesBySymbol[sym] ?: continue
+                val sc = SeriesCache(candles)
+                val store = HashMap<String, Array<Setup?>>()
+                val prod: (SeriesCache, (SetupSet) -> Unit) -> Unit = if (stage == "2") { c, f -> Stage2.forEachSet(c, f) } else { c, f -> Catalogue.forEachSet(c, f) }
+                prod(sc) { set -> val k = set.trigger + "||" + set.filters; if (k in wanted) store[k] = set.setups }
+                for (e in chosen) {
+                    val r = e.value[sym] ?: continue
+                    val setups = store[r.trigger + "||" + r.filters] ?: continue
+                    val ex = if (r.exitTag.isNotEmpty()) ExitMode.PARTIAL_BE else ExitMode.FIXED
+                    val res = Backtester.runSetups(candles, setups, r.targetR, cfg, 0, fundingBySymbol[sym], ex)
+                    for (t in res.trades) ptrades.add(PTrade(tick(sym), r.id, t.entryTime, t.exitTime, t.rMultiple))
+                }
+            }
+            sb.appendLine("### Portfolio of the credible strategies ($interval)")
+            sb.appendLine("Strategies chosen from train+validation screening only (breadth 4+ coins, duplicates removed), each traded only on the coins where it passed screening. One shared account: 1% risk per trade of portfolio equity, at most 6 positions open at once, one position per coin. 'In-sample' = entries before 2025 (the strategies were picked on this period, so it flatters them). 'Holdout' = 2025 onward, the honest part.")
+            sb.appendLine()
+            sb.appendLine("Strategies: " + chosen.joinToString("; ") { it.key.replace("|", "/") + " [" + it.value.keys.joinToString(" ") { c -> tick(c) } + "]" })
+            sb.appendLine()
+            sb.appendLine("| Period | Risk per trade | Trades | Win | Avg R | Return | Max DD |")
+            sb.appendLine("|---|---|---|---|---|---|---|")
+            val t0 = 0L; val tCut = Cutoffs.VALIDATION_END; val tEnd = Long.MAX_VALUE
+            for (risk in listOf(0.01, 0.02)) for ((label, a, b) in listOf(Triple("In-sample (to 2024)", t0, tCut), Triple("HOLDOUT (2025 on)", tCut, tEnd))) {
+                val p = simulatePortfolio(ptrades, risk, 6, a, b)
+                sb.appendLine("| $label | ${pct(risk)} | ${p.trades} | ${pct(p.winRate)} | ${num(p.avgR)} | ${pct(p.totalReturn)} | ${pct(p.maxDd)} |")
+            }
+            val full = simulatePortfolio(ptrades, 0.01, 6, t0, tEnd)
+            sb.appendLine()
+            sb.appendLine("Return by calendar year at 1% risk: " + full.yearly.entries.joinToString(", ") { "${it.key}: ${pct(it.value)}" })
+            sb.appendLine()
         }
         // best win rates with positive edge
         sb.appendLine("### Highest win rates with positive edge ($interval)")
