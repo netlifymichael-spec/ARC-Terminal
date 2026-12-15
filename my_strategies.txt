@@ -1,0 +1,24 @@
+# Your own strategies. Edit this file in GitHub (pencil icon), commit, then Run workflow again.
+# One block per strategy, blank line between blocks. Lines starting with # are ignored.
+# Indicators: close open high low volume sma(n) ema(n) rsi(n) macd macd_signal macd_hist
+#             bb_upper(n,k) bb_mid(n,k) bb_lower(n,k) atr(n) donch_high(n) donch_low(n) stoch_k(n) vol_sma(n)
+# Operators: crosses_above crosses_below > <     Join conditions with: and
+# stop: wick | atr 2 | percent 1.5      target: 2R
+
+strategy: EXAMPLE RSI + MACD reversal with trend
+long: rsi(14) crosses_above 30 and macd_hist > 0 and close > ema(200)
+short: rsi(14) crosses_below 70 and macd_hist < 0 and close < ema(200)
+stop: wick
+target: 2R
+
+strategy: EXAMPLE Bollinger bounce with volume
+long: close crosses_above bb_lower(20,2) and volume > vol_sma(20)
+short: close crosses_below bb_upper(20,2) and volume > vol_sma(20)
+stop: atr 1.5
+target: 1.5R
+
+strategy: EXAMPLE EMA 9/21 cross
+long: ema(9) crosses_above ema(21) and rsi(14) > 50
+short: ema(9) crosses_below ema(21) and rsi(14) < 50
+stop: atr 2
+target: 2R

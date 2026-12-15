@@ -20,7 +20,7 @@ object Triggers {
     private const val BUF = 0.1
 
     /** Stop from structure: lowest low / highest high of the last 5 bars, a small ATR buffer beyond the wick. */
-    private fun withStop(sc: SeriesCache, dirs: IntArray, mode: StopMode): TriggerOut {
+    fun withStop(sc: SeriesCache, dirs: IntArray, mode: StopMode): TriggerOut {
         val atr = sc.atr(14)
         val out = TriggerOut(sc.n)
         for (i in 1 until sc.n) {
@@ -120,7 +120,7 @@ object Triggers {
      * Retest of an unmitigated zone. A zone is created on bar k and can only trigger from bar k+1 on.
      * Long: price dips into the zone (low <= top), closes bullish and not below the zone bottom. Stop below the zone/wick.
      */
-    private fun zoneRetest(
+    fun zoneRetest(
         sc: SeriesCache, expire: Int,
         makeBull: (Int, Double) -> Zone?, makeBear: (Int, Double) -> Zone?
     ): TriggerOut {
@@ -201,6 +201,7 @@ object Triggers {
         list += TriggerDef("Liquidity sweep 50 [SL sweep wick]") { sweep(it, 50) }
         list += TriggerDef("FVG retest [SL zone/wick]") { fvgRetest(it) }
         list += TriggerDef("Order block retest [SL zone/wick]") { orderBlockRetest(it) }
+        list += Triggers2.all()
         return list
     }
 }
@@ -258,7 +259,7 @@ object Filters {
             BooleanArray(sc.n) { !r[it].isNaN() && r[it] < 50 })
     }
 
-    val all = listOf(trend, regime, vol, flow, volatility, rsiMom)
+    val all = listOf(trend, regime, vol, flow, volatility, rsiMom) + Filters2.all
 
     /** Named combinations; each is the AND of its parts. */
     val sets: List<Pair<String, List<String>>> = listOf(
@@ -273,7 +274,7 @@ object Filters {
         "flow" to listOf("flow"),
         "volatility" to listOf("volatility"),
         "trend+rsi" to listOf("trend", "rsi")
-    )
+    ) + Filters2.sets
 }
 
 object Catalogue {

@@ -27,7 +27,8 @@ object Backtester {
 
     fun runSetups(
         candles: List<Candle>, setups: Array<Setup?>, targetR: Double,
-        cfg: BacktestConfig = BacktestConfig(), maxHoldBars: Int = 0
+        cfg: BacktestConfig = BacktestConfig(), maxHoldBars: Int = 0,
+        funding: FundingSeries? = null
     ): BacktestResult {
         val n = candles.size
         val eq = DoubleArray(n) { cfg.initialEquity }
@@ -89,12 +90,15 @@ object Backtester {
 
             val pnlGross = notional * sign * (exitPrice / entry - 1)
             val fees = entryFee + notional * (exitPrice / entry) * cfg.feeRate
-            val net = pnlGross - fees
+            val fundSum = (funding ?: FundingSeries(LongArray(0), DoubleArray(0)))
+                .sum(candles[i + 1].time, candles[j].time, cfg.fundingBaseline)
+            val fundingCost = notional * sign * fundSum
+            val net = pnlGross - fees - fundingCost
             equity = max(0.0, equity + net)
             eq[j] = equity
             trades.add(
                 Trade(side, i, i + 1, j, candles[i + 1].time, candles[j].time, entry, exitPrice,
-                    stop, target, notional, net, net / riskAmount, fees, reason)
+                    stop, target, notional, net, net / riskAmount, fees, reason, fundingCost)
             )
             i = j
         }
@@ -103,11 +107,12 @@ object Backtester {
     }
 
     fun runRange(
-        candles: List<Candle>, setups: Array<Setup?>, targetR: Double, cfg: BacktestConfig, from: Int, to: Int
+        candles: List<Candle>, setups: Array<Setup?>, targetR: Double, cfg: BacktestConfig, from: Int, to: Int,
+        funding: FundingSeries? = null
     ): BacktestResult {
         val a = from.coerceIn(0, candles.size)
         val b = to.coerceIn(a, candles.size)
-        return runSetups(candles.subList(a, b), setups.copyOfRange(a, b), targetR, cfg)
+        return runSetups(candles.subList(a, b), setups.copyOfRange(a, b), targetR, cfg, 0, funding)
     }
 
     /** Sum of R multiples per calendar year (UTC) of the trades' entries. */

@@ -37,13 +37,13 @@ object StrategySearch {
     }
 
     fun passesScreen(screen: Metrics, train: Metrics, val_: Metrics, yearsPos: Int, yearsTotal: Int): Boolean =
-        screen.trades >= 100 && screen.avgR > 0.05 &&
-            train.trades >= 30 && val_.trades >= 15 &&
-            train.profitFactor > 1.1 && val_.profitFactor > 1.1 &&
-            yearsTotal >= 5 && yearsPos.toDouble() / yearsTotal >= 0.6 &&
-            screen.maxDrawdown <= 0.35
+        screen.trades >= 100 && screen.avgR > 0.10 &&
+            train.trades >= 40 && val_.trades >= 15 &&
+            train.profitFactor > 1.2 && val_.profitFactor > 1.2 &&
+            yearsTotal >= 5 && yearsPos.toDouble() / yearsTotal >= 0.7 &&
+            screen.maxDrawdown <= 0.30
 
-    fun run(candles: List<Candle>, cfg: BacktestConfig = BacktestConfig()): SearchOutput {
+    fun run(candles: List<Candle>, cfg: BacktestConfig = BacktestConfig(), funding: FundingSeries? = null): SearchOutput {
         val sc = SeriesCache(candles)
         val n = candles.size
         val i1 = firstIndexAtOrAfter(candles, Cutoffs.TRAIN_END)
@@ -53,14 +53,14 @@ object StrategySearch {
         Catalogue.forEachSet(sc) { set ->
             for (r in targets) {
                 tested++
-                val screen = Backtester.runRange(candles, set.setups, r, cfg, 0, i2)
+                val screen = Backtester.runRange(candles, set.setups, r, cfg, 0, i2, funding)
                 val years = Backtester.yearlyR(screen.trades)
                 val yPos = years.values.count { it > 0 }
                 val worst = years.values.minOrNull() ?: 0.0
-                val train = Backtester.runRange(candles, set.setups, r, cfg, 0, i1).metrics
-                val valid = Backtester.runRange(candles, set.setups, r, cfg, i1, i2).metrics
+                val train = Backtester.runRange(candles, set.setups, r, cfg, 0, i1, funding).metrics
+                val valid = Backtester.runRange(candles, set.setups, r, cfg, i1, i2, funding).metrics
                 val passed = passesScreen(screen.metrics, train, valid, yPos, years.size)
-                val hold = Backtester.runRange(candles, set.setups, r, cfg, i2, n).metrics
+                val hold = Backtester.runRange(candles, set.setups, r, cfg, i2, n, funding).metrics
                 out.add(ComboResult(set.trigger, set.filters, r, screen.metrics, train, valid, hold, yPos, years.size, worst, passed))
             }
         }

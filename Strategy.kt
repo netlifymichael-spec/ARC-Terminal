@@ -39,6 +39,7 @@ class SeriesCache(val candles: List<Candle>) {
     val trades = DoubleArray(n) { candles[it].trades.toDouble() }
     val takerBuy = DoubleArray(n) { candles[it].takerBuyVol }
     private val cache = HashMap<String, DoubleArray>()
+    val extra = HashMap<String, Any>()
 
     fun get(op: Operand): DoubleArray = when (op) {
         is Const -> cache.getOrPut("const:${op.value}") { DoubleArray(n) { op.value } }

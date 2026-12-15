@@ -35,7 +35,9 @@ data class Trade(
     val pnl: Double,
     val rMultiple: Double,
     val fees: Double,
-    val reason: ExitReason
+    val reason: ExitReason,
+    /** Funding paid (positive) or received (negative), already included in pnl. */
+    val funding: Double = 0.0
 )
 
 data class BacktestConfig(
@@ -52,7 +54,9 @@ data class BacktestConfig(
     val slippage: Double = 0.0002,
     /** Maintenance margin rate used for the liquidation estimate. */
     val maintenanceMargin: Double = 0.005,
-    val allowShort: Boolean = true
+    val allowShort: Boolean = true,
+    /** Funding per 8h used where no real funding data exists (Binance default 0.01%). */
+    val fundingBaseline: Double = 0.0001
 )
 
 data class Metrics(
