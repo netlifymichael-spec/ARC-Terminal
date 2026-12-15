@@ -4,14 +4,20 @@ on:
     inputs:
       symbols:
         description: "Symbols (comma separated)"
-        default: "BTCUSDT,ETHUSDT"
+        default: "BTCUSDT,ETHUSDT,BNBUSDT,XRPUSDT,ADAUSDT,LTCUSDT,TRXUSDT,LINKUSDT,DOGEUSDT,SOLUSDT,AVAXUSDT"
       intervals:
-        description: "Intervals (4h, 1h, 1d)"
+        description: "Intervals (4h, 1h, 15m)"
         default: "4h,1h"
+      fee:
+        description: "Taker fee per side as a fraction (0.0005 = 0.05%)"
+        default: "0.0005"
+      slippage:
+        description: "Slippage per fill as a fraction (0.0002 = 0.02%)"
+        default: "0.0002"
 jobs:
   validate:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     permissions:
       contents: write
     steps:
@@ -25,11 +31,14 @@ jobs:
           curl -sL -o kotlinc.zip https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q kotlinc.zip
       - name: Compile
-        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Combos.kt Search.kt Validate.kt -include-runtime -d validate.jar
+        run: ./kotlinc/bin/kotlinc Models.kt Indicators.kt Strategy.kt Backtester.kt SignalEngine.kt Combos.kt Levels.kt Funding.kt Custom.kt Search.kt Validate.kt -include-runtime -d validate.jar
       - name: Run on real data
-        run: java -Xmx3g -cp validate.jar ValidateKt "${{ inputs.symbols }}" "${{ inputs.intervals }}" report.md
+        env:
+          FEE: ${{ inputs.fee }}
+          SLIPPAGE: ${{ inputs.slippage }}
+        run: java -Xmx6g -cp validate.jar ValidateKt "${{ inputs.symbols }}" "${{ inputs.intervals }}" report.md
       - name: Show in run summary
-        run: cat report.md >> "$GITHUB_STEP_SUMMARY"
+        run: head -c 900000 report.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: validation-report
