@@ -28,11 +28,12 @@ object Backtester {
     fun runSetups(
         candles: List<Candle>, setups: Array<Setup?>, targetR: Double,
         cfg: BacktestConfig = BacktestConfig(), maxHoldBars: Int = 0,
-        funding: FundingSeries? = null
+        funding: FundingSeries? = null, exit: ExitMode = ExitMode.FIXED
     ): BacktestResult {
         val n = candles.size
         val eq = DoubleArray(n) { cfg.initialEquity }
         val trades = ArrayList<Trade>()
+        val fs = funding ?: FundingSeries(LongArray(0), DoubleArray(0))
         var equity = cfg.initialEquity
         var i = 0
         while (i < n - 1) {
@@ -56,48 +57,75 @@ object Backtester {
             val riskAmount = equity * cfg.riskPerTrade
             val notional = min(riskAmount / (stopPct + costPct), equity * lev)
             val target = entry + sign * stopDist * targetR
+            val tp1 = entry + sign * stopDist
+            val usePartial = exit == ExitMode.PARTIAL_BE && targetR > 1.0
+            val entryTime = candles[i + 1].time
             val entryFee = notional * cfg.feeRate
 
-            var exitPrice = Double.NaN
+            var curStop = stop
+            var frac = 1.0
+            var realized = 0.0
+            var exitFees = 0.0
+            var fundingCost = 0.0
+            var tp1Hit = false
+            var finalPrice = Double.NaN
             var reason = ExitReason.END_OF_DATA
+
+            fun closePart(part: Double, px: Double, time: Long) {
+                realized += notional * part * sign * (px / entry - 1)
+                exitFees += notional * part * (px / entry) * cfg.feeRate
+                fundingCost += notional * part * sign * fs.sum(entryTime, time, cfg.fundingBaseline)
+            }
+
             var j = i + 1
             while (j < n) {
                 val b = candles[j]
-                val stopHit = if (side == Side.LONG) b.low <= stop else b.high >= stop
-                val targetHit = if (side == Side.LONG) b.high >= target else b.low <= target
+                val stopHit = if (side == Side.LONG) b.low <= curStop else b.high >= curStop
                 if (stopHit) {
-                    val gap = if (side == Side.LONG) b.open <= stop else b.open >= stop
-                    val raw = if (gap) b.open else stop
-                    exitPrice = raw * (1 - sign * cfg.slippage)
+                    val gap = if (side == Side.LONG) b.open <= curStop else b.open >= curStop
+                    val raw = if (gap) b.open else curStop
+                    finalPrice = raw * (1 - sign * cfg.slippage)
                     reason = ExitReason.STOP
                     break
                 }
+                if (usePartial && !tp1Hit) {
+                    val hit1 = if (side == Side.LONG) b.high >= tp1 else b.low <= tp1
+                    if (hit1) {
+                        val gap = if (side == Side.LONG) b.open >= tp1 else b.open <= tp1
+                        closePart(0.5, if (gap) b.open else tp1, b.time)
+                        frac = 0.5; curStop = entry; tp1Hit = true
+                        // unknown order inside the bar: if price also reached break-even, assume the rest was stopped there
+                        val beHit = if (side == Side.LONG) b.low <= curStop else b.high >= curStop
+                        if (beHit) { finalPrice = curStop * (1 - sign * cfg.slippage); reason = ExitReason.STOP; break }
+                        eq[j] = equity + realized + notional * frac * sign * (b.close / entry - 1) - entryFee - exitFees
+                        j++
+                        continue
+                    }
+                }
+                val targetHit = (!usePartial || tp1Hit) && (if (side == Side.LONG) b.high >= target else b.low <= target)
                 if (targetHit) {
                     val gap = if (side == Side.LONG) b.open >= target else b.open <= target
-                    exitPrice = if (gap) b.open else target
+                    finalPrice = if (gap) b.open else target
                     reason = ExitReason.TARGET
                     break
                 }
                 if (maxHoldBars > 0 && j - (i + 1) >= maxHoldBars) {
-                    exitPrice = b.close * (1 - sign * cfg.slippage)
+                    finalPrice = b.close * (1 - sign * cfg.slippage)
                     reason = ExitReason.TIMEOUT
                     break
                 }
-                eq[j] = equity + notional * sign * (b.close / entry - 1) - entryFee
+                eq[j] = equity + realized + notional * frac * sign * (b.close / entry - 1) - entryFee - exitFees
                 j++
             }
-            if (j >= n) { j = n - 1; exitPrice = candles[j].close; reason = ExitReason.END_OF_DATA }
+            if (j >= n) { j = n - 1; finalPrice = candles[j].close; reason = ExitReason.END_OF_DATA }
 
-            val pnlGross = notional * sign * (exitPrice / entry - 1)
-            val fees = entryFee + notional * (exitPrice / entry) * cfg.feeRate
-            val fundSum = (funding ?: FundingSeries(LongArray(0), DoubleArray(0)))
-                .sum(candles[i + 1].time, candles[j].time, cfg.fundingBaseline)
-            val fundingCost = notional * sign * fundSum
-            val net = pnlGross - fees - fundingCost
+            closePart(frac, finalPrice, candles[j].time)
+            val fees = entryFee + exitFees
+            val net = realized - fees - fundingCost
             equity = max(0.0, equity + net)
             eq[j] = equity
             trades.add(
-                Trade(side, i, i + 1, j, candles[i + 1].time, candles[j].time, entry, exitPrice,
+                Trade(side, i, i + 1, j, entryTime, candles[j].time, entry, finalPrice,
                     stop, target, notional, net, net / riskAmount, fees, reason, fundingCost)
             )
             i = j
@@ -108,11 +136,11 @@ object Backtester {
 
     fun runRange(
         candles: List<Candle>, setups: Array<Setup?>, targetR: Double, cfg: BacktestConfig, from: Int, to: Int,
-        funding: FundingSeries? = null
+        funding: FundingSeries? = null, exit: ExitMode = ExitMode.FIXED
     ): BacktestResult {
         val a = from.coerceIn(0, candles.size)
         val b = to.coerceIn(a, candles.size)
-        return runSetups(candles.subList(a, b), setups.copyOfRange(a, b), targetR, cfg, 0, funding)
+        return runSetups(candles.subList(a, b), setups.copyOfRange(a, b), targetR, cfg, 0, funding, exit)
     }
 
     /** Sum of R multiples per calendar year (UTC) of the trades' entries. */

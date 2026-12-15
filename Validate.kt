@@ -126,10 +126,12 @@ fun main(args: Array<String>) {
     val slip = System.getenv("SLIPPAGE")?.toDoubleOrNull() ?: 0.0002
     val cfg = BacktestConfig(initialEquity = 1000.0, riskPerTrade = 0.01, maxLeverage = 25.0, liqBuffer = 2.0, feeRate = fee, slippage = slip)
     val customFile = File(System.getenv("CUSTOM_FILE") ?: "my_strategies.txt")
+    val stage = System.getenv("STAGE") ?: "1"
     val custom = if (customFile.exists()) CustomStrategies.parse(customFile.readText()) else emptyList()
 
     val sb = StringBuilder()
-    sb.appendLine("# ARC Capital: strategy search v3 on real Binance data")
+    sb.appendLine("# ARC Capital: strategy search ${if (stage == "2") "stage 2 (confluence + partial exits)" else "stage 1"} on real Binance data")
+    if (stage == "2") { sb.appendLine(); sb.appendLine("Stage 2 note: the families tested here (volume surge, Donchian, accumulation breakout, EMA, BB squeeze, MACD) were chosen from stage-1 breadth on TRAIN and VALIDATION. The 2025+ holdout was glanced at once in stage 1, so it is no longer fully untouched. The real final test is forward tracking of live signals. Stage-2 luck calibration on zero-edge random coins: 952 tests per coin, 0 to 17 lucky passes per coin, and never a strategy passing on 3 or more of 10 coins. Win rate here counts a trade as a win when net profit is positive, so with the half-at-1R exit a trade that hits +1R and then returns to break-even still counts as a win; read Avg R next to Win.") }
     sb.appendLine()
     sb.appendLine("Rules: risk 1% of equity per trade (stop distance + fees + slippage included), long and short, leverage up to 25x chosen per trade so liquidation stays at least 2x the stop distance away. Fee ${String.format(Locale.US, "%.3f", fee * 100)}% per side, slippage ${String.format(Locale.US, "%.3f", slip * 100)}%, funding ${if (useFunding) "from real Binance funding history (0.01% per 8h baseline before it exists)" else "off"}. Entry at next bar open; if stop and target are inside one bar the stop counts first.")
     sb.appendLine()
@@ -157,7 +159,9 @@ fun main(args: Array<String>) {
             coverage.add("| ${tick(symbol)} | ${day(candles.first().time)} | ${String.format(Locale.US, "%.1f", years)} | ${candles.size} | $gaps | ${pct(bh)} |")
             if (years >= 5.5) eligible++
             candlesBySymbol[symbol] = candles
-            val res = StrategySearch.run(candles, cfg, fundingBySymbol[symbol])
+            val res = if (stage == "2")
+                StrategySearch.run(candles, cfg, fundingBySymbol[symbol], { sc, f -> Stage2.forEachSet(sc, f) }, listOf(ExitMode.FIXED, ExitMode.PARTIAL_BE))
+            else StrategySearch.run(candles, cfg, fundingBySymbol[symbol])
             outputs[symbol] = res
             println("done $symbol $interval: ${candles.size} candles, tested ${res.tested}, passed ${res.passed.size}, holdout pass ${res.passed.count { it.holdoutPass }}")
         }

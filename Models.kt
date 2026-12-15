@@ -18,6 +18,9 @@ data class Setup(val side: Side, val stop: Double)
 
 enum class Side { LONG, SHORT }
 
+/** FIXED: one stop, one target. PARTIAL_BE: close half at +1R, move the stop on the rest to break-even, rest runs to the target. */
+enum class ExitMode { FIXED, PARTIAL_BE }
+
 enum class ExitReason { STOP, TARGET, LIQUIDATION, TIMEOUT, END_OF_DATA }
 
 data class Trade(

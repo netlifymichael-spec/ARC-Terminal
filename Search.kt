@@ -15,9 +15,10 @@ class ComboResult(
     val trigger: String, val filters: String, val targetR: Double,
     val screen: Metrics, val train: Metrics, val validation: Metrics, val holdout: Metrics,
     val yearsPositive: Int, val yearsTotal: Int, val worstYearR: Double,
-    val passedScreen: Boolean
+    val passedScreen: Boolean,
+    val exitTag: String = ""
 ) {
-    val id: String get() = "$trigger | $filters | ${targetR}R"
+    val id: String get() = "$trigger | $filters | ${targetR}R$exitTag"
     val screenScore: Double get() = minOf(cap(train.profitFactor), cap(validation.profitFactor))
     private fun cap(x: Double) = if (x.isInfinite()) 5.0 else x
     val holdoutPass: Boolean get() = holdout.trades >= 15 && holdout.profitFactor > 1.1 && holdout.totalReturn > 0
@@ -43,25 +44,31 @@ object StrategySearch {
             yearsTotal >= 5 && yearsPos.toDouble() / yearsTotal >= 0.7 &&
             screen.maxDrawdown <= 0.30
 
-    fun run(candles: List<Candle>, cfg: BacktestConfig = BacktestConfig(), funding: FundingSeries? = null): SearchOutput {
+    fun run(
+        candles: List<Candle>, cfg: BacktestConfig = BacktestConfig(), funding: FundingSeries? = null,
+        producer: (SeriesCache, (SetupSet) -> Unit) -> Unit = { sc, f -> Catalogue.forEachSet(sc, f) },
+        exits: List<ExitMode> = listOf(ExitMode.FIXED)
+    ): SearchOutput {
         val sc = SeriesCache(candles)
         val n = candles.size
         val i1 = firstIndexAtOrAfter(candles, Cutoffs.TRAIN_END)
         val i2 = firstIndexAtOrAfter(candles, Cutoffs.VALIDATION_END)
         val out = ArrayList<ComboResult>()
         var tested = 0
-        Catalogue.forEachSet(sc) { set ->
-            for (r in targets) {
+        producer(sc) { set ->
+            for (ex in exits) for (r in targets) {
+                if (ex == ExitMode.PARTIAL_BE && r <= 1.0) continue
                 tested++
-                val screen = Backtester.runRange(candles, set.setups, r, cfg, 0, i2, funding)
+                val screen = Backtester.runRange(candles, set.setups, r, cfg, 0, i2, funding, ex)
                 val years = Backtester.yearlyR(screen.trades)
                 val yPos = years.values.count { it > 0 }
                 val worst = years.values.minOrNull() ?: 0.0
-                val train = Backtester.runRange(candles, set.setups, r, cfg, 0, i1, funding).metrics
-                val valid = Backtester.runRange(candles, set.setups, r, cfg, i1, i2, funding).metrics
+                val train = Backtester.runRange(candles, set.setups, r, cfg, 0, i1, funding, ex).metrics
+                val valid = Backtester.runRange(candles, set.setups, r, cfg, i1, i2, funding, ex).metrics
                 val passed = passesScreen(screen.metrics, train, valid, yPos, years.size)
-                val hold = Backtester.runRange(candles, set.setups, r, cfg, i2, n, funding).metrics
-                out.add(ComboResult(set.trigger, set.filters, r, screen.metrics, train, valid, hold, yPos, years.size, worst, passed))
+                val hold = Backtester.runRange(candles, set.setups, r, cfg, i2, n, funding, ex).metrics
+                val tag = if (ex == ExitMode.PARTIAL_BE) " +half at 1R, BE" else ""
+                out.add(ComboResult(set.trigger, set.filters, r, screen.metrics, train, valid, hold, yPos, years.size, worst, passed, tag))
             }
         }
         return SearchOutput(tested, out)
