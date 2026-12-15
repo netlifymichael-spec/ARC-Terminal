@@ -87,6 +87,20 @@ Strategies tested per coin: 1680. Coins with 5.5+ years of data (breadth denomin
 | ADA | 151 | 33.1% | 0.27 | 1.51/1.26 | 7/7 | 8.7% | 1.31 | 43 | 9.4% | PASS |
 | DOGE | 108 | 34.3% | 0.34 | 1.35/1.83 | 5/6 | 9.6% | 1.81 | 45 | 24.7% | PASS |
 
+### Portfolio of the credible strategies (4h)
+Strategies chosen from train+validation screening only (breadth 4+ coins, duplicates removed), each traded only on the coins where it passed screening. One shared account: 1% risk per trade of portfolio equity, at most 6 positions open at once, one position per coin. 'In-sample' = entries before 2025 (the strategies were picked on this period, so it flatters them). 'Holdout' = 2025 onward, the honest part.
+
+Strategies: Volume surge [SL 2ATR] / trend / 3.0R [XRP SOL AVAX ADA LINK]; Donchian 20 [SL wick] / trend+flow / 3.0R [SOL BTC AVAX ADA DOGE]; Donchian 20 [SL wick] / trend+vol / 3.0R [SOL BTC AVAX DOGE]; Volume surge [SL 2ATR] / trend / 2.0R [ETH SOL AVAX ADA]; Volume surge [SL wick] / trend / 1.0R [SOL AVAX LINK DOGE]
+
+| Period | Risk per trade | Trades | Win | Avg R | Return | Max DD |
+|---|---|---|---|---|---|---|
+| In-sample (to 2024) | 1.0% | 1389 | 34.8% | 0.23 | 1950.9% | 26.3% |
+| HOLDOUT (2025 on) | 1.0% | 489 | 33.7% | 0.17 | 118.5% | 33.5% |
+| In-sample (to 2024) | 2.0% | 1389 | 34.8% | 0.23 | 27829.1% | 49.0% |
+| HOLDOUT (2025 on) | 2.0% | 489 | 33.7% | 0.17 | 316.5% | 56.3% |
+
+Return by calendar year at 1% risk: 2017: 4.0%, 2018: 14.9%, 2019: 27.5%, 2020: 96.3%, 2021: 89.4%, 2022: 74.2%, 2023: 97.8%, 2024: 2.4%, 2025: 62.6%, 2026: 38.2%
+
 ### Highest win rates with positive edge (4h)
 Strategies passing screening, sorted by win rate, best 8 across all coins.
 
@@ -233,6 +247,20 @@ Strategies tested per coin: 1680. Coins with 5.5+ years of data (breadth denomin
 | AVAX | 209 | 36.8% | 0.42 | 1.78/1.44 | 5/5 | 12.1% | 0.77 | 86 | -15.3% | FAIL |
 | ADA | 288 | 31.9% | 0.22 | 1.23/1.51 | 6/7 | 18.3% | 1.01 | 99 | 0.6% | FAIL |
 | DOGE | 233 | 32.6% | 0.24 | 1.38/1.32 | 5/6 | 13.6% | 1.29 | 92 | 20.8% | PASS |
+
+### Portfolio of the credible strategies (1h)
+Strategies chosen from train+validation screening only (breadth 4+ coins, duplicates removed), each traded only on the coins where it passed screening. One shared account: 1% risk per trade of portfolio equity, at most 6 positions open at once, one position per coin. 'In-sample' = entries before 2025 (the strategies were picked on this period, so it flatters them). 'Holdout' = 2025 onward, the honest part.
+
+Strategies: Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 3 bars) / regime+vol / 3.0R [TRX AVAX ADA LINK]; Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 6 bars) / regime+vol / 3.0R [TRX AVAX ADA LINK]; MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend / 3.0R [SOL AVAX ADA DOGE]; MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend+vol / 3.0R [SOL AVAX ADA DOGE]; EMA 20/50 cross [SL 2ATR] + Volume surge [SL 2ATR] (within 3 bars) / trend+vol / 3.0R [LTC SOL ADA LINK]; EMA 20/50 cross [SL 2ATR] + Volume surge [SL wick] (within 6 bars) / trend+flow / 3.0R [XRP SOL AVAX LINK]; MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / regime+vol / 3.0R [ETH AVAX ADA DOGE]; MACD cross [SL 2ATR] + Volume surge [SL wick] (within 6 bars) / trend+flow / 3.0R [SOL BTC AVAX ADA]
+
+| Period | Risk per trade | Trades | Win | Avg R | Return | Max DD |
+|---|---|---|---|---|---|---|
+| In-sample (to 2024) | 1.0% | 2210 | 32.7% | 0.25 | 16844.0% | 30.5% |
+| HOLDOUT (2025 on) | 1.0% | 808 | 26.0% | -0.01 | -17.7% | 53.0% |
+| In-sample (to 2024) | 2.0% | 2210 | 32.7% | 0.25 | 1425289.5% | 52.3% |
+| HOLDOUT (2025 on) | 2.0% | 808 | 26.0% | -0.01 | -45.4% | 81.4% |
+
+Return by calendar year at 1% risk: 2017: 15.0%, 2018: 29.1%, 2019: 78.5%, 2020: 73.0%, 2021: 189.3%, 2022: 135.5%, 2023: 157.2%, 2024: 116.9%, 2025: -8.5%, 2026: -14.9%
 
 ### Highest win rates with positive edge (1h)
 Strategies passing screening, sorted by win rate, best 8 across all coins.
