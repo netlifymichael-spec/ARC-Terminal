@@ -1,4 +1,6 @@
-# ARC Capital: strategy search v3 on real Binance data
+# ARC Capital: strategy search stage 2 (confluence + partial exits) on real Binance data
+
+Stage 2 note: the families tested here (volume surge, Donchian, accumulation breakout, EMA, BB squeeze, MACD) were chosen from stage-1 breadth on TRAIN and VALIDATION. The 2025+ holdout was glanced at once in stage 1, so it is no longer fully untouched. The real final test is forward tracking of live signals. Stage-2 luck calibration on zero-edge random coins: 952 tests per coin, 0 to 17 lucky passes per coin, and never a strategy passing on 3 or more of 10 coins. Win rate here counts a trade as a win when net profit is positive, so with the half-at-1R exit a trade that hits +1R and then returns to break-even still counts as a win; read Avg R next to Win.
 
 Rules: risk 1% of equity per trade (stop distance + fees + slippage included), long and short, leverage up to 25x chosen per trade so liquidation stays at least 2x the stop distance away. Fee 0.050% per side, slippage 0.020%, funding from real Binance funding history (0.01% per 8h baseline before it exists). Entry at next bar open; if stop and target are inside one bar the stop counts first.
 
@@ -22,19 +24,19 @@ Luck calibration (zero-edge random coins, same ~1,560 tests per coin): 3 to 25 s
 | SOL | 2020-08-11 | 6.3 | 13817 | 0 | 2383.2% |
 | AVAX | 2020-09-22 | 6.2 | 13565 | 0 | 34.1% |
 
-Strategies tested per coin: 2100. Coins with 5.5+ years of data (breadth denominator): 11.
+Strategies tested per coin: 1680. Coins with 5.5+ years of data (breadth denominator): 11.
 
-- BTC: passed screening 95, of those holdout PASS 22
-- ETH: passed screening 30, of those holdout PASS 21
-- BNB: passed screening 63, of those holdout PASS 22
-- XRP: passed screening 62, of those holdout PASS 23
-- ADA: passed screening 106, of those holdout PASS 44
-- LTC: passed screening 9, of those holdout PASS 0
-- TRX: passed screening 33, of those holdout PASS 15
-- LINK: passed screening 44, of those holdout PASS 16
-- DOGE: passed screening 101, of those holdout PASS 77
-- SOL: passed screening 191, of those holdout PASS 112
-- AVAX: passed screening 130, of those holdout PASS 19
+- BTC: passed screening 106, of those holdout PASS 11
+- ETH: passed screening 45, of those holdout PASS 38
+- BNB: passed screening 32, of those holdout PASS 13
+- XRP: passed screening 16, of those holdout PASS 4
+- ADA: passed screening 66, of those holdout PASS 36
+- LTC: passed screening 9, of those holdout PASS 3
+- TRX: passed screening 26, of those holdout PASS 6
+- LINK: passed screening 50, of those holdout PASS 23
+- DOGE: passed screening 105, of those holdout PASS 95
+- SOL: passed screening 77, of those holdout PASS 53
+- AVAX: passed screening 29, of those holdout PASS 9
 
 ### Strategies that passed screening on the most coins (4h)
 | Strategy | Credible | Coins passed | Holdout pass | Avg win | Avg R | Avg trades | Avg max DD | Coins (+ holdout pass, - holdout fail) |
@@ -42,18 +44,18 @@ Strategies tested per coin: 2100. Coins with 5.5+ years of data (breadth denomin
 | Volume surge [SL 2ATR] / trend / 3.0R | YES | 5 of 11 | 3 | 35.0% | 0.35 | 155 | 11.9% | XRP- SOL+ AVAX- ADA+ LINK+ |
 | Volume surge [SL 2ATR] / trend+vol / 3.0R | YES | 5 of 11 | 3 | 35.0% | 0.35 | 155 | 11.9% | XRP- SOL+ AVAX- ADA+ LINK+ |
 | Donchian 20 [SL wick] / trend+flow / 3.0R | YES | 5 of 11 | 3 | 32.8% | 0.26 | 130 | 9.8% | SOL+ BTC- AVAX- ADA+ DOGE+ |
-| Volume surge [SL 2ATR] / trend+accum / 3.0R | YES | 4 of 11 | 3 | 35.9% | 0.39 | 141 | 11.2% | SOL+ AVAX- ADA+ LINK+ |
 | Donchian 20 [SL wick] / trend+vol / 3.0R | YES | 4 of 11 | 3 | 34.6% | 0.33 | 121 | 9.0% | SOL+ BTC- AVAX+ DOGE+ |
-| EMA 20/50 cross [SL 2ATR] / accum / 1.0R | YES | 4 of 11 | 1 | 59.4% | 0.16 | 139 | 6.9% | XRP- SOL+ AVAX- ADA- |
 | Volume surge [SL 2ATR] / trend / 2.0R | YES | 4 of 11 | 4 | 44.3% | 0.29 | 190 | 8.9% | ETH+ SOL+ AVAX+ ADA+ |
 | Volume surge [SL 2ATR] / trend+vol / 2.0R | YES | 4 of 11 | 4 | 44.3% | 0.29 | 190 | 8.9% | ETH+ SOL+ AVAX+ ADA+ |
-| Volume surge [SL wick] / trend+rsi / 1.0R | YES | 4 of 11 | 4 | 59.8% | 0.17 | 138 | 6.9% | SOL+ AVAX+ LINK+ DOGE+ |
-| Volume surge [SL wick] / trend+obv / 1.0R | YES | 4 of 11 | 4 | 58.6% | 0.15 | 153 | 8.2% | SOL+ ADA+ LINK+ DOGE+ |
 | Volume surge [SL wick] / trend / 1.0R | YES | 4 of 11 | 4 | 59.4% | 0.16 | 149 | 7.4% | SOL+ AVAX+ LINK+ DOGE+ |
 | Volume surge [SL wick] / trend+vol / 1.0R | YES | 4 of 11 | 4 | 59.4% | 0.16 | 149 | 7.4% | SOL+ AVAX+ LINK+ DOGE+ |
-| MACD cross [SL 2ATR] / trend+accum / 3.0R | YES | 4 of 11 | 0 | 33.8% | 0.29 | 176 | 11.2% | LTC- AVAX- ADA- DOGE- |
-| Volume surge [SL wick] / none / 2.0R | YES | 4 of 11 | 1 | 42.4% | 0.24 | 141 | 10.8% | TRX- XRP- SOL+ AVAX- |
-| Volume surge [SL wick] / vol / 2.0R | YES | 4 of 11 | 1 | 42.4% | 0.24 | 141 | 10.8% | TRX- XRP- SOL+ AVAX- |
+| MACD cross [SL 2ATR] + Donchian 20 [SL wick] (within 6 bars) / trend+vol / 1.5R | no | 3 of 11 | 1 | 51.8% | 0.25 | 141 | 10.2% | TRX- BTC- DOGE+ |
+| MACD cross [SL 2ATR] + Donchian 20 [SL wick] (within 6 bars) / trend / 1.5R | no | 3 of 11 | 2 | 51.7% | 0.26 | 138 | 9.9% | TRX- SOL+ DOGE+ |
+| Donchian 20 [SL wick] + Volume surge [SL wick] (within 3 bars) / trend+vol / 1.0R | no | 3 of 11 | 3 | 60.8% | 0.19 | 120 | 6.6% | SOL+ LINK+ DOGE+ |
+| MACD cross [SL 2ATR] + Donchian 20 [SL wick] (within 6 bars) / regime+vol / 2.0R | no | 3 of 11 | 2 | 44.8% | 0.29 | 111 | 8.5% | TRX+ LTC+ BTC- |
+| Donchian 20 [SL wick] / trend / 3.0R | no | 3 of 11 | 2 | 33.5% | 0.29 | 140 | 10.3% | SOL+ BTC- DOGE+ |
+| Donchian 20 [SL wick] + Volume surge [SL wick] (within 6 bars) / trend / 1.0R | no | 3 of 11 | 3 | 60.9% | 0.19 | 133 | 6.2% | SOL+ LINK+ DOGE+ |
+| Donchian 20 [SL wick] + BB squeeze breakout [SL 2ATR] (within 3 bars) / trend / 1.0R | no | 3 of 11 | 1 | 60.5% | 0.18 | 128 | 6.7% | SOL+ AVAX- LINK- |
 
 **Volume surge [SL 2ATR] / trend / 3.0R**, per coin
 
@@ -90,14 +92,14 @@ Strategies passing screening, sorted by win rate, best 8 across all coins.
 
 | Coin / strategy | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ADA EMA 20/50 cross [SL 2ATR] / trend+obv / 1.0R | 103 | 66.0% | 0.29 | 1.81/1.92 | 7/7 | 4.3% | 1.03 | 46 | 0.6% | FAIL |
-| BTC MACD cross [SL wick] / trend+vol+flow / 1.0R | 176 | 64.8% | 0.25 | 1.46/2.58 | 6/8 | 8.4% | 0.85 | 48 | -3.6% | FAIL |
-| AVAX BB squeeze breakout [SL 2ATR] / trend+obv / 1.0R | 127 | 64.6% | 0.25 | 2.00/1.47 | 5/5 | 6.5% | 1.05 | 68 | 1.7% | FAIL |
-| ADA EMA 20/50 cross [SL 2ATR] / trend+accum / 1.0R | 104 | 64.4% | 0.26 | 1.82/1.55 | 6/7 | 6.4% | 1.26 | 47 | 5.5% | PASS |
-| AVAX BB squeeze breakout [SL 2ATR] / regime / 1.0R | 111 | 64.0% | 0.23 | 1.88/1.44 | 5/5 | 6.4% | 1.00 | 58 | 0.1% | FAIL |
-| AVAX BB squeeze breakout [SL 2ATR] / regime+vol / 1.0R | 111 | 64.0% | 0.23 | 1.88/1.44 | 5/5 | 6.4% | 1.00 | 58 | 0.1% | FAIL |
-| DOGE Donchian 55 [SL wick] / trend+vol+flow / 1.0R | 124 | 63.7% | 0.25 | 1.96/1.51 | 5/6 | 5.2% | 1.51 | 54 | 11.4% | PASS |
-| ADA EMA 20/50 cross [SL 2ATR] / trend / 1.0R | 129 | 63.6% | 0.24 | 1.79/1.40 | 6/7 | 6.4% | 1.28 | 52 | 6.5% | PASS |
+| DOGE Volume surge [SL 2ATR] + Donchian 55 [SL wick] (within 3 bars) / trend / 1.0R | 101 | 66.3% | 0.30 | 2.16/1.59 | 6/6 | 4.6% | 2.07 | 47 | 17.0% | PASS |
+| DOGE Volume surge [SL 2ATR] + Donchian 55 [SL wick] (within 3 bars) / trend+vol / 1.0R | 101 | 66.3% | 0.30 | 2.16/1.59 | 6/6 | 4.6% | 2.07 | 47 | 17.0% | PASS |
+| DOGE Donchian 20 [SL wick] + Volume surge [SL wick] (within 3 bars) / trend / 2.0R +half at 1R, BE | 106 | 66.0% | 0.25 | 1.81/1.73 | 5/6 | 3.9% | 2.11 | 42 | 16.3% | PASS |
+| DOGE Donchian 20 [SL wick] + Volume surge [SL wick] (within 3 bars) / trend+vol / 2.0R +half at 1R, BE | 106 | 66.0% | 0.22 | 1.72/1.73 | 5/6 | 3.9% | 2.11 | 42 | 16.3% | PASS |
+| ADA MACD cross [SL 2ATR] + BB squeeze breakout [SL 2ATR] (within 3 bars) / trend+flow / 1.0R | 102 | 65.7% | 0.27 | 1.97/1.37 | 6/7 | 6.4% | 1.04 | 40 | 0.8% | FAIL |
+| ADA MACD cross [SL 2ATR] + BB squeeze breakout [SL 2ATR] (within 3 bars) / trend+flow / 1.5R +half at 1R, BE | 101 | 65.3% | 0.22 | 1.81/1.24 | 6/7 | 6.8% | 0.94 | 36 | -1.1% | FAIL |
+| DOGE Donchian 20 [SL wick] + Volume surge [SL wick] (within 6 bars) / trend+vol / 2.0R +half at 1R, BE | 115 | 65.2% | 0.23 | 1.70/1.73 | 5/6 | 4.0% | 1.83 | 44 | 14.0% | PASS |
+| SOL Donchian 20 [SL wick] + BB squeeze breakout [SL 2ATR] (within 6 bars) / trend+flow / 1.0R | 109 | 65.1% | 0.27 | 1.66/1.81 | 5/5 | 5.3% | 1.02 | 50 | 0.6% | FAIL |
 
 ### Your own strategies (4h)
 Shown for every coin, pass or fail. PASS/FAIL in the last column is the holdout (2025 onward).
@@ -172,80 +174,79 @@ Screening passed on 2 of 11 coins.
 | SOL | 2020-08-11 | 6.3 | 55247 | 19 | 2358.7% |
 | AVAX | 2020-09-22 | 6.2 | 54239 | 19 | 34.9% |
 
-Strategies tested per coin: 2100. Coins with 5.5+ years of data (breadth denominator): 11.
+Strategies tested per coin: 1680. Coins with 5.5+ years of data (breadth denominator): 11.
 
-- BTC: passed screening 15, of those holdout PASS 1
-- ETH: passed screening 5, of those holdout PASS 1
-- BNB: passed screening 4, of those holdout PASS 0
-- XRP: passed screening 12, of those holdout PASS 5
-- ADA: passed screening 14, of those holdout PASS 3
-- LTC: passed screening 6, of those holdout PASS 3
-- TRX: passed screening 6, of those holdout PASS 2
-- LINK: passed screening 14, of those holdout PASS 8
-- DOGE: passed screening 8, of those holdout PASS 2
-- SOL: passed screening 90, of those holdout PASS 31
-- AVAX: passed screening 87, of those holdout PASS 14
+- BTC: passed screening 54, of those holdout PASS 10
+- ETH: passed screening 2, of those holdout PASS 0
+- BNB: passed screening 5, of those holdout PASS 2
+- XRP: passed screening 25, of those holdout PASS 4
+- ADA: passed screening 72, of those holdout PASS 5
+- LTC: passed screening 12, of those holdout PASS 0
+- TRX: passed screening 64, of those holdout PASS 14
+- LINK: passed screening 153, of those holdout PASS 51
+- DOGE: passed screening 51, of those holdout PASS 11
+- SOL: passed screening 187, of those holdout PASS 60
+- AVAX: passed screening 148, of those holdout PASS 2
 
 ### Strategies that passed screening on the most coins (1h)
 | Strategy | Credible | Coins passed | Holdout pass | Avg win | Avg R | Avg trades | Avg max DD | Coins (+ holdout pass, - holdout fail) |
 |---|---|---|---|---|---|---|---|---|
-| Accumulation/distribution breakout [SL range] / volatility / 3.0R | YES | 5 of 11 | 3 | 32.4% | 0.26 | 127 | 13.3% | TRX+ ETH- SOL- LINK+ DOGE+ |
-| Accumulation/distribution breakout [SL range] / volatility / 2.0R | YES | 4 of 11 | 4 | 42.2% | 0.23 | 152 | 12.4% | TRX+ SOL+ LINK+ DOGE+ |
-| EMA 20/50 cross [SL 2ATR] / trend+vol+flow / 2.0R | YES | 4 of 11 | 1 | 41.3% | 0.17 | 222 | 9.6% | LTC- ETH- XRP- SOL+ |
-| Accumulation/distribution breakout [SL range] / regime / 3.0R | YES | 4 of 11 | 0 | 32.8% | 0.25 | 181 | 13.8% | TRX- SOL- BTC- ADA- |
+| Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 3 bars) / regime+vol / 3.0R | YES | 4 of 11 | 0 | 34.3% | 0.31 | 124 | 10.9% | TRX- AVAX- ADA- LINK- |
+| Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 6 bars) / regime+vol / 3.0R | YES | 4 of 11 | 0 | 34.6% | 0.32 | 132 | 11.8% | TRX- AVAX- ADA- LINK- |
+| MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend / 3.0R | YES | 4 of 11 | 2 | 35.0% | 0.34 | 226 | 13.3% | SOL+ AVAX- ADA- DOGE+ |
+| MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend+vol / 3.0R | YES | 4 of 11 | 2 | 34.6% | 0.33 | 219 | 12.4% | SOL+ AVAX- ADA- DOGE+ |
+| EMA 20/50 cross [SL 2ATR] + Volume surge [SL 2ATR] (within 3 bars) / trend+vol / 3.0R | YES | 4 of 11 | 1 | 34.2% | 0.29 | 147 | 11.7% | LTC- SOL- ADA- LINK+ |
+| EMA 20/50 cross [SL 2ATR] + Volume surge [SL wick] (within 6 bars) / trend+flow / 3.0R | YES | 4 of 11 | 2 | 34.0% | 0.30 | 130 | 10.2% | XRP+ SOL+ AVAX- LINK- |
+| MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / regime+vol / 3.0R | YES | 4 of 11 | 2 | 33.0% | 0.26 | 210 | 12.5% | ETH- AVAX- ADA+ DOGE+ |
+| MACD cross [SL 2ATR] + Volume surge [SL wick] (within 6 bars) / trend+flow / 3.0R | YES | 4 of 11 | 0 | 33.4% | 0.28 | 252 | 12.3% | SOL- BTC- AVAX- ADA- |
+| MACD cross [SL 2ATR] + Volume surge [SL 2ATR] (within 6 bars) / trend+flow / 3.0R | YES | 4 of 11 | 1 | 33.6% | 0.27 | 357 | 18.7% | SOL+ BTC- AVAX- LINK- |
+| Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 3 bars) / regime+vol / 1.5R | YES | 4 of 11 | 1 | 50.2% | 0.21 | 145 | 9.0% | TRX+ AVAX- LINK- DOGE- |
 | Accumulation/distribution breakout [SL range] / regime+vol / 3.0R | YES | 4 of 11 | 0 | 32.8% | 0.25 | 181 | 13.8% | TRX- SOL- BTC- ADA- |
-| Volume surge [SL wick] / trend+vol / 3.0R | YES | 4 of 11 | 0 | 32.0% | 0.22 | 344 | 16.8% | SOL- BTC- AVAX- BNB- |
+| Donchian 20 [SL wick] + Accumulation/distribution breakout [SL range] (within 3 bars) / regime+vol / 3.0R | YES | 4 of 11 | 0 | 32.8% | 0.24 | 182 | 13.8% | TRX- SOL- BTC- ADA- |
 | Volume surge [SL wick] / trend / 3.0R | YES | 4 of 11 | 0 | 32.0% | 0.22 | 344 | 16.8% | SOL- BTC- AVAX- BNB- |
-| EMA 20/50 cross [SL 2ATR] / regime+vol / 2.0R | no | 3 of 11 | 1 | 44.4% | 0.27 | 114 | 7.6% | SOL+ AVAX- LINK- |
-| EMA 20/50 cross [SL 2ATR] / trend+vol+flow / 3.0R | no | 3 of 11 | 1 | 34.3% | 0.30 | 169 | 12.2% | LTC- SOL+ AVAX- |
-| Volume surge [SL wick] / trend+rsi / 3.0R | no | 3 of 11 | 0 | 32.5% | 0.24 | 321 | 14.2% | SOL- BTC- AVAX- |
-| Accumulation/distribution breakout [SL range] / volatility / 1.5R | no | 3 of 11 | 2 | 47.0% | 0.15 | 171 | 9.4% | LTC+ XRP- SOL+ |
-| Accumulation/distribution breakout [SL range] / regime+vol / 2.0R | no | 3 of 11 | 0 | 40.6% | 0.17 | 194 | 12.4% | TRX- AVAX- LINK- |
-| Accumulation/distribution breakout [SL range] / regime / 2.0R | no | 3 of 11 | 0 | 40.6% | 0.17 | 194 | 12.4% | TRX- AVAX- LINK- |
-| EMA 20/50 cross [SL wick] / regime / 3.0R | no | 2 of 11 | 1 | 36.2% | 0.38 | 191 | 12.2% | SOL+ AVAX- |
-| EMA 20/50 cross [SL wick] / regime / 2.0R | no | 2 of 11 | 0 | 44.2% | 0.27 | 198 | 8.7% | SOL- AVAX- |
+| Volume surge [SL wick] / trend+vol / 3.0R | YES | 4 of 11 | 0 | 32.0% | 0.22 | 344 | 16.8% | SOL- BTC- AVAX- BNB- |
+| EMA 20/50 cross [SL 2ATR] + Donchian 20 [SL wick] (within 6 bars) / regime+vol / 2.0R | no | 3 of 11 | 0 | 45.2% | 0.29 | 132 | 10.2% | TRX- SOL- LINK- |
 
-**Accumulation/distribution breakout [SL range] / volatility / 3.0R**, per coin
+**Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 3 bars) / regime+vol / 3.0R**, per coin
 
 | Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
 |---|---|---|---|---|---|---|---|---|---|---|
-| TRX | 123 | 32.5% | 0.24 | 1.22/1.74 | 6/7 | 17.4% | 1.37 | 36 | 9.4% | PASS |
-| ETH | 162 | 31.5% | 0.22 | 1.34/1.30 | 6/8 | 9.1% | 1.04 | 42 | 1.3% | FAIL |
-| SOL | 106 | 33.0% | 0.29 | 1.27/1.50 | 5/5 | 9.8% | 0.95 | 48 | -1.8% | FAIL |
-| LINK | 130 | 31.5% | 0.23 | 1.31/1.46 | 5/6 | 15.2% | 1.24 | 51 | 8.5% | PASS |
-| DOGE | 117 | 33.3% | 0.30 | 1.23/1.81 | 5/6 | 15.1% | 1.19 | 31 | 4.2% | PASS |
+| TRX | 132 | 35.6% | 0.34 | 1.43/1.60 | 5/7 | 9.3% | 1.08 | 41 | 2.2% | FAIL |
+| AVAX | 103 | 36.9% | 0.40 | 1.57/1.65 | 4/5 | 8.4% | 0.42 | 40 | -18.9% | FAIL |
+| ADA | 140 | 32.9% | 0.27 | 1.42/1.34 | 6/7 | 11.2% | 1.02 | 41 | 0.6% | FAIL |
+| LINK | 122 | 32.0% | 0.24 | 1.29/1.48 | 5/6 | 14.8% | 0.65 | 43 | -11.5% | FAIL |
 
-**Accumulation/distribution breakout [SL range] / volatility / 2.0R**, per coin
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| TRX | 162 | 42.6% | 0.23 | 1.31/1.50 | 5/7 | 18.6% | 1.17 | 43 | 4.4% | PASS |
-| SOL | 133 | 42.9% | 0.26 | 1.50/1.41 | 5/5 | 9.6% | 1.27 | 62 | 11.0% | PASS |
-| LINK | 164 | 40.2% | 0.18 | 1.25/1.36 | 6/6 | 11.5% | 1.15 | 60 | 5.7% | PASS |
-| DOGE | 149 | 43.0% | 0.25 | 1.40/1.48 | 6/6 | 9.9% | 1.76 | 48 | 21.1% | PASS |
-
-**EMA 20/50 cross [SL 2ATR] / trend+vol+flow / 2.0R**, per coin
+**Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 6 bars) / regime+vol / 3.0R**, per coin
 
 | Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
 |---|---|---|---|---|---|---|---|---|---|---|
-| LTC | 262 | 40.8% | 0.16 | 1.28/1.23 | 6/8 | 8.8% | 1.02 | 72 | 0.8% | FAIL |
-| ETH | 257 | 41.2% | 0.15 | 1.26/1.27 | 7/8 | 10.4% | 1.02 | 90 | 1.0% | FAIL |
-| XRP | 232 | 42.2% | 0.19 | 1.28/1.39 | 7/7 | 9.3% | 0.59 | 68 | -18.7% | FAIL |
-| SOL | 139 | 41.0% | 0.17 | 1.33/1.23 | 4/5 | 10.1% | 1.16 | 64 | 6.4% | PASS |
+| TRX | 137 | 35.0% | 0.31 | 1.41/1.50 | 5/7 | 9.3% | 1.01 | 43 | 0.2% | FAIL |
+| AVAX | 108 | 37.0% | 0.41 | 1.56/1.68 | 4/5 | 9.4% | 0.48 | 41 | -16.7% | FAIL |
+| ADA | 154 | 33.8% | 0.31 | 1.49/1.29 | 6/7 | 12.1% | 1.08 | 43 | 2.5% | FAIL |
+| LINK | 129 | 32.6% | 0.26 | 1.35/1.42 | 5/6 | 16.5% | 0.63 | 44 | -12.4% | FAIL |
+
+**MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend / 3.0R**, per coin
+
+| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
+|---|---|---|---|---|---|---|---|---|---|---|
+| SOL | 177 | 38.4% | 0.48 | 1.93/1.52 | 5/5 | 9.2% | 1.10 | 85 | 6.5% | PASS |
+| AVAX | 209 | 36.8% | 0.42 | 1.78/1.44 | 5/5 | 12.1% | 0.77 | 86 | -15.3% | FAIL |
+| ADA | 288 | 31.9% | 0.22 | 1.23/1.51 | 6/7 | 18.3% | 1.01 | 99 | 0.6% | FAIL |
+| DOGE | 233 | 32.6% | 0.24 | 1.38/1.32 | 5/6 | 13.6% | 1.29 | 92 | 20.8% | PASS |
 
 ### Highest win rates with positive edge (1h)
 Strategies passing screening, sorted by win rate, best 8 across all coins.
 
 | Coin / strategy | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
 |---|---|---|---|---|---|---|---|---|---|---|
-| AVAX EMA 20/50 cross [SL 2ATR] / regime+vol / 1.0R | 103 | 62.1% | 0.19 | 1.58/1.42 | 4/5 | 3.9% | 0.52 | 48 | -13.2% | FAIL |
-| AVAX EMA 20/50 cross [SL 2ATR] / regime / 1.0R | 212 | 60.4% | 0.16 | 1.55/1.27 | 4/5 | 10.2% | 0.64 | 109 | -19.8% | FAIL |
-| ETH EMA 20/50 cross [SL 2ATR] / trend+vol+flow / 1.0R | 261 | 60.2% | 0.13 | 1.27/1.45 | 6/8 | 12.7% | 1.08 | 91 | 3.4% | FAIL |
-| XRP RSI+MACD reversal [SL wick] / trend+vol+flow / 1.0R | 136 | 59.6% | 0.12 | 1.26/1.36 | 5/7 | 6.1% | 1.75 | 53 | 13.8% | PASS |
-| ADA RSI divergence [SL pivot wick] / vol / 1.0R | 113 | 58.4% | 0.12 | 1.21/1.43 | 5/7 | 9.6% | 1.09 | 39 | 1.6% | FAIL |
-| AVAX EMA 20/50 cross [SL wick] / trend+vol+flow / 1.0R | 116 | 57.8% | 0.11 | 1.22/1.32 | 5/5 | 4.5% | 0.50 | 49 | -15.1% | FAIL |
-| AVAX Accumulation/distribution breakout [SL range] / volatility / 1.0R | 164 | 57.3% | 0.12 | 1.31/1.25 | 5/5 | 9.1% | 1.17 | 78 | 5.9% | PASS |
-| AVAX EMA 20/50 cross [SL 2ATR] / regime / 1.5R | 208 | 51.9% | 0.24 | 1.63/1.40 | 4/5 | 10.1% | 0.75 | 107 | -16.0% | FAIL |
+| SOL MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend / 3.0R +half at 1R, BE | 223 | 65.0% | 0.27 | 2.00/1.54 | 5/5 | 5.9% | 0.94 | 114 | -3.2% | FAIL |
+| AVAX EMA 20/50 cross [SL 2ATR] + MACD cross [SL 2ATR] (within 6 bars) / trend / 1.0R | 151 | 64.9% | 0.25 | 1.74/1.65 | 5/5 | 5.8% | 0.65 | 68 | -12.4% | FAIL |
+| AVAX EMA 20/50 cross [SL 2ATR] + MACD cross [SL 2ATR] (within 6 bars) / trend / 1.5R +half at 1R, BE | 151 | 64.9% | 0.22 | 1.68/1.59 | 4/5 | 8.4% | 0.58 | 68 | -15.0% | FAIL |
+| AVAX EMA 20/50 cross [SL 2ATR] + MACD cross [SL 2ATR] (within 6 bars) / trend / 2.0R +half at 1R, BE | 151 | 64.9% | 0.26 | 1.71/1.77 | 4/5 | 8.5% | 0.60 | 68 | -14.2% | FAIL |
+| SOL MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend+vol / 3.0R +half at 1R, BE | 213 | 64.8% | 0.26 | 2.02/1.44 | 5/5 | 6.1% | 1.01 | 110 | 0.7% | FAIL |
+| AVAX EMA 20/50 cross [SL 2ATR] + MACD cross [SL 2ATR] (within 6 bars) / trend / 3.0R +half at 1R, BE | 150 | 64.7% | 0.24 | 1.73/1.64 | 4/5 | 9.1% | 0.61 | 67 | -13.7% | FAIL |
+| SOL MACD cross [SL 2ATR] + Volume surge [SL wick] (within 3 bars) / trend+vol / 1.5R +half at 1R, BE | 260 | 63.5% | 0.20 | 1.66/1.41 | 5/5 | 7.2% | 1.03 | 124 | 1.9% | FAIL |
+| DOGE Donchian 55 [SL wick] + Accumulation/distribution breakout [SL range] (within 6 bars) / regime+vol / 1.0R | 147 | 63.3% | 0.23 | 1.49/1.88 | 6/6 | 6.2% | 0.98 | 61 | -0.5% | FAIL |
 
 ### Your own strategies (1h)
 Shown for every coin, pass or fail. PASS/FAIL in the last column is the holdout (2025 onward).
@@ -301,131 +302,6 @@ Screening passed on 0 of 11 coins.
 | LINK | 992 | 35.3% | 0.02 | 1.03/0.96 | 4/6 | 31.0% | 0.70 | 358 | -50.6% | FAIL |
 | BNB | 1129 | 36.0% | 0.03 | 1.06/0.90 | 4/8 | 46.3% | 0.73 | 352 | -46.3% | FAIL |
 | DOGE | 854 | 33.6% | -0.03 | 0.87/0.99 | 2/6 | 48.5% | 1.00 | 347 | 0.3% | FAIL |
-
-Screening passed on 0 of 11 coins.
-
-## 15m
-
-| Coin | First candle | Years | Candles | Missing bars | Buy and hold |
-|---|---|---|---|---|---|
-| BTC | 2017-08-17 | 9.3 | 325150 | 561 | 1298.9% |
-| ETH | 2017-08-17 | 9.3 | 325150 | 561 | 458.9% |
-| BNB | 2017-11-06 | 9.1 | 317403 | 533 | 32530.6% |
-| XRP | 2018-05-04 | 8.6 | 300348 | 388 | 1.4% |
-| ADA | 2018-04-17 | 8.6 | 301996 | 388 | -44.9% |
-| LTC | 2017-12-13 | 9.0 | 313851 | 534 | -84.8% |
-| TRX | 2018-06-11 | 8.5 | 296686 | 388 | 512.6% |
-| LINK | 2019-01-16 | 7.9 | 275787 | 269 | 1678.9% |
-| DOGE | 2019-07-05 | 7.4 | 259527 | 201 | 1433.1% |
-| SOL | 2020-08-11 | 6.3 | 220971 | 93 | 2192.5% |
-| AVAX | 2020-09-22 | 6.2 | 216937 | 93 | 22.0% |
-
-Strategies tested per coin: 2120. Coins with 5.5+ years of data (breadth denominator): 11.
-
-- BTC: passed screening 0, of those holdout PASS 0
-- ETH: passed screening 0, of those holdout PASS 0
-- BNB: passed screening 0, of those holdout PASS 0
-- XRP: passed screening 0, of those holdout PASS 0
-- ADA: passed screening 3, of those holdout PASS 2
-- LTC: passed screening 0, of those holdout PASS 0
-- TRX: passed screening 0, of those holdout PASS 0
-- LINK: passed screening 0, of those holdout PASS 0
-- DOGE: passed screening 1, of those holdout PASS 0
-- SOL: passed screening 0, of those holdout PASS 0
-- AVAX: passed screening 1, of those holdout PASS 0
-
-### Strategies that passed screening on the most coins (15m)
-| Strategy | Credible | Coins passed | Holdout pass | Avg win | Avg R | Avg trades | Avg max DD | Coins (+ holdout pass, - holdout fail) |
-|---|---|---|---|---|---|---|---|---|
-| Volume surge [SL 2ATR] / sr+stretch / 2.0R | no | 1 of 11 | 0 | 42.4% | 0.18 | 205 | 10.6% | DOGE- |
-| RSI divergence [SL pivot wick] / regime+vol / 2.0R | no | 1 of 11 | 1 | 43.9% | 0.20 | 132 | 9.9% | ADA+ |
-| EMA 20/50 cross [SL wick] / trend+vol+flow / 3.0R | no | 1 of 11 | 0 | 30.8% | 0.17 | 464 | 28.5% | AVAX- |
-| RSI divergence [SL pivot wick] / regime+vol / 3.0R | no | 1 of 11 | 1 | 32.3% | 0.18 | 130 | 11.8% | ADA+ |
-| RSI divergence [SL pivot wick] / trend+accum / 3.0R | no | 1 of 11 | 0 | 32.9% | 0.21 | 322 | 20.9% | ADA- |
-
-**Volume surge [SL 2ATR] / sr+stretch / 2.0R**, per coin
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| DOGE | 205 | 42.4% | 0.18 | 1.28/1.32 | 6/6 | 10.6% | 0.92 | 65 | -3.2% | FAIL |
-
-**RSI divergence [SL pivot wick] / regime+vol / 2.0R**, per coin
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ADA | 132 | 43.9% | 0.20 | 1.24/1.65 | 5/7 | 9.9% | 1.21 | 48 | 6.1% | PASS |
-
-**EMA 20/50 cross [SL wick] / trend+vol+flow / 3.0R**, per coin
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| AVAX | 464 | 30.8% | 0.17 | 1.24/1.23 | 4/5 | 28.5% | 0.83 | 229 | -24.3% | FAIL |
-
-### Highest win rates with positive edge (15m)
-Strategies passing screening, sorted by win rate, best 8 across all coins.
-
-| Coin / strategy | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| ADA RSI divergence [SL pivot wick] / regime+vol / 2.0R | 132 | 43.9% | 0.20 | 1.24/1.65 | 5/7 | 9.9% | 1.21 | 48 | 6.1% | PASS |
-| DOGE Volume surge [SL 2ATR] / sr+stretch / 2.0R | 205 | 42.4% | 0.18 | 1.28/1.32 | 6/6 | 10.6% | 0.92 | 65 | -3.2% | FAIL |
-| ADA RSI divergence [SL pivot wick] / trend+accum / 3.0R | 322 | 32.9% | 0.21 | 1.23/1.37 | 5/7 | 20.9% | 0.75 | 104 | -18.5% | FAIL |
-| ADA RSI divergence [SL pivot wick] / regime+vol / 3.0R | 130 | 32.3% | 0.18 | 1.23/1.29 | 5/7 | 11.8% | 1.29 | 48 | 9.3% | PASS |
-| AVAX EMA 20/50 cross [SL wick] / trend+vol+flow / 3.0R | 464 | 30.8% | 0.17 | 1.24/1.23 | 4/5 | 28.5% | 0.83 | 229 | -24.3% | FAIL |
-
-### Your own strategies (15m)
-Shown for every coin, pass or fail. PASS/FAIL in the last column is the holdout (2025 onward).
-
-**EXAMPLE RSI + MACD reversal with trend** (stop: wick, target 2.0R)
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| TRX | 19 | 26.3% | -0.35 | 0.64/0.50 | 1/5 | 8.5% | 0.51 | 12 | -3.6% | FAIL |
-| LTC | 3 | 0.0% | -0.99 | 0.00/0.00 | 0/3 | 3.2% | 1.61 | 2 | 0.6% | FAIL |
-| ETH | 10 | 80.0% | 1.20 | 4.40/inf | 4/5 | 2.0% | inf | 1 | 1.7% | FAIL |
-| XRP | 3 | 33.3% | -0.07 | 0.88/0.00 | 1/2 | 2.0% | 0.00 | 1 | -1.0% | FAIL |
-| SOL | 1 | 0.0% | -1.00 | 0.00/0.00 | 0/1 | 1.3% | inf | 1 | 1.8% | FAIL |
-| BTC | 6 | 33.3% | -0.12 | 1.08/0.00 | 1/3 | 3.1% | 0.00 | 1 | -1.0% | FAIL |
-| AVAX | 2 | 0.0% | -1.00 | 0.00/0.00 | 0/2 | 2.0% | 0.00 | 1 | -1.0% | FAIL |
-| ADA | 4 | 50.0% | 0.38 | 1.82/1.69 | 2/3 | 1.6% | 4.99 | 4 | 4.2% | FAIL |
-| LINK | 3 | 33.3% | -0.10 | 0.84/0.00 | 1/2 | 1.9% | 0.00 | 1 | -1.0% | FAIL |
-| BNB | 11 | 36.4% | 0.02 | 1.36/0.55 | 2/5 | 3.6% | 0.50 | 2 | -0.5% | FAIL |
-| DOGE | 2 | 100.0% | 1.95 | inf/0.00 | 2/2 | 1.1% | 0.00 | 1 | -1.0% | FAIL |
-
-Screening passed on 0 of 11 coins.
-
-**EXAMPLE Bollinger bounce with volume** (stop: 1.5 ATR, target 1.5R)
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| TRX | 7033 | 39.6% | -0.14 | 0.87/0.65 | 0/7 | 100.0% | 0.64 | 1642 | -99.3% | FAIL |
-| LTC | 7867 | 39.4% | -0.12 | 0.83/0.79 | 1/8 | 100.0% | 0.77 | 2042 | -96.1% | FAIL |
-| ETH | 8772 | 38.9% | -0.15 | 0.82/0.57 | 0/8 | 100.0% | 0.69 | 2249 | -99.2% | FAIL |
-| XRP | 7768 | 40.0% | -0.11 | 0.82/0.76 | 0/7 | 100.0% | 0.72 | 2339 | -99.6% | FAIL |
-| SOL | 5426 | 38.5% | -0.12 | 0.88/0.74 | 0/5 | 99.9% | 0.70 | 2287 | -98.3% | FAIL |
-| BTC | 8868 | 38.5% | -0.18 | 0.79/0.58 | 0/8 | 100.0% | 0.59 | 2228 | -99.8% | FAIL |
-| AVAX | 4949 | 39.4% | -0.10 | 0.89/0.82 | 1/5 | 99.6% | 0.70 | 2115 | -96.8% | FAIL |
-| ADA | 8126 | 39.3% | -0.11 | 0.84/0.80 | 0/7 | 100.0% | 0.77 | 2225 | -97.9% | FAIL |
-| LINK | 7109 | 38.3% | -0.13 | 0.80/0.66 | 0/6 | 100.0% | 0.74 | 2058 | -96.0% | FAIL |
-| BNB | 8168 | 38.8% | -0.14 | 0.85/0.66 | 1/8 | 100.0% | 0.63 | 2153 | -99.3% | FAIL |
-| DOGE | 6073 | 40.6% | -0.09 | 0.86/0.80 | 0/6 | 99.7% | 0.74 | 2123 | -98.7% | FAIL |
-
-Screening passed on 0 of 11 coins.
-
-**EXAMPLE EMA 9/21 cross** (stop: 2.0 ATR, target 2.0R)
-
-| Coin | Trades | Win | Avg R | PF train/val | Years + | Max DD | Holdout PF | Holdout trades | Holdout return | Holdout |
-|---|---|---|---|---|---|---|---|---|---|---|
-| TRX | 4599 | 33.3% | -0.12 | 0.88/0.69 | 0/7 | 99.8% | 0.78 | 1373 | -92.6% | FAIL |
-| LTC | 5100 | 32.9% | -0.10 | 0.86/0.82 | 0/8 | 99.6% | 0.78 | 1440 | -93.5% | FAIL |
-| ETH | 5060 | 33.2% | -0.11 | 0.87/0.79 | 1/8 | 99.8% | 0.85 | 1302 | -75.4% | FAIL |
-| XRP | 4544 | 33.4% | -0.09 | 0.84/0.81 | 0/7 | 99.1% | 0.86 | 1260 | -75.3% | FAIL |
-| SOL | 3196 | 33.7% | -0.06 | 0.94/0.89 | 0/5 | 91.7% | 0.83 | 1441 | -85.5% | FAIL |
-| BTC | 4864 | 31.8% | -0.16 | 0.78/0.64 | 0/8 | 100.0% | 0.72 | 1369 | -94.3% | FAIL |
-| AVAX | 3148 | 33.2% | -0.08 | 0.87/0.85 | 0/5 | 93.4% | 0.91 | 1449 | -64.1% | FAIL |
-| ADA | 4803 | 33.4% | -0.08 | 0.85/0.86 | 0/7 | 98.8% | 0.83 | 1367 | -76.0% | FAIL |
-| LINK | 4393 | 32.3% | -0.11 | 0.87/0.80 | 0/6 | 99.5% | 0.82 | 1308 | -80.8% | FAIL |
-| BNB | 4922 | 33.2% | -0.10 | 0.83/0.73 | 1/8 | 99.6% | 0.72 | 1393 | -91.9% | FAIL |
-| DOGE | 3813 | 31.6% | -0.14 | 0.67/0.85 | 0/6 | 99.6% | 0.80 | 1341 | -86.9% | FAIL |
 
 Screening passed on 0 of 11 coins.
 
