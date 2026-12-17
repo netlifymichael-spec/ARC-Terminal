@@ -1,0 +1,16 @@
+name: Build ARC Capital for Windows
+on: [push, workflow_dispatch]
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: 7z x laptop.zip -olaptop -y
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: npm install
+        working-directory: laptop
+      - run: npm run dist
+        working-directory: laptop
+      - uses: actions/upload-artifact@v4
+        with: { name: ARC-Capital-Windows, path: laptop/dist/ARC-Capital-Setup.exe }
